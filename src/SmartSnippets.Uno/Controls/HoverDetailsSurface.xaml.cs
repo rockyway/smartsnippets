@@ -182,7 +182,13 @@ public sealed partial class HoverDetailsSurface : UserControl, IDisposable
     {
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = delay; timer.IsRepeating = false;
-        timer.Tick += (_, _) => { _timers.Remove(timer); timer.Stop(); run(); };
+        timer.Tick += (_, _) =>
+        {
+            _timers.Remove(timer); timer.Stop();
+            // Timer ticks bypass Application.UnhandledException; a failed preview must close, not crash.
+            try { run(); }
+            catch (Exception ex) { AppLog.Error("hover_surface_failed", ex); Cancel(); }
+        };
         _timers.Add(timer); timer.Start();
     }
     private void Open()
