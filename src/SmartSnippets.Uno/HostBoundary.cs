@@ -13,7 +13,6 @@ internal interface IMainWindow : IDisposable
     Task NavigateAsync(PageKind page, bool show);
     Task<bool> CanExitAsync();
     void SetInteractionEnabled(bool enabled);
-    void SetHotkeyStatus(HotkeyStatus status) { }
 }
 internal interface IPopupWindow : IPopupHost, IDisposable
 {

@@ -231,8 +231,13 @@ public sealed partial class SnippetsPage : Page, IGuardedPage
         ApplyLayout();
     }
 
-    private void OnBackClick(object sender, RoutedEventArgs e)
+    // Leaving the editor resolves unsaved edits first (Save / Discard / Cancel), like any other switch.
+    private async void OnBackClick(object sender, RoutedEventArgs e) => await RunOperation(BackToListAsync);
+
+    private async Task BackToListAsync()
     {
+        Controls.HoverDetailsSurface.CancelActive(XamlRoot);
+        if (_viewModel is { } vm && !await vm.CanLeaveAsync()) return;
         _narrowShowsEditor = false;
         ApplyLayout();
     }

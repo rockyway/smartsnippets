@@ -82,10 +82,8 @@ internal sealed class MainSurface(UnoAppHost host) : IMainWindow
     internal int Navigations, Disposals;
     internal bool Visible;
     internal bool InteractionEnabled = true;
-    internal HotkeyStatus? HotkeyStatus;
     internal Func<Task<bool>>? ExitGuard;
     public void SetInteractionEnabled(bool enabled) => InteractionEnabled = enabled;
-    public void SetHotkeyStatus(HotkeyStatus status) => HotkeyStatus = status;
     public event EventHandler? HiddenByClose;
     public async Task NavigateAsync(PageKind page, bool show)
     {

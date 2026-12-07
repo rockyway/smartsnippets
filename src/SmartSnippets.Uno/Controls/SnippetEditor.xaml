@@ -19,14 +19,6 @@
 
         <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="0,0,12,0" Spacing="12">
-                <StackPanel Spacing="4">
-                    <CheckBox x:Name="PasswordCheckBox"
-                              Content="{x:Bind PasswordText}"
-                              IsChecked="{x:Bind ViewModel.IsPassword, Mode=OneWay}"
-                              Checked="OnPasswordInput" Unchecked="OnPasswordInput"
-                              automation:AutomationProperties.Name="Password" />
-                    <TextBlock Text="{x:Bind PasswordAccountHint}" TextWrapping="Wrap" />
-                </StackPanel>
                 <!-- Text -->
                 <StackPanel Spacing="4">
                     <TextBox
@@ -56,7 +48,7 @@
                              automation:AutomationProperties.Name="Multiline password, read only" />
                     <TextBlock Text="{x:Bind PasswordMultilineHint}" TextWrapping="Wrap"
                                Visibility="{x:Bind Show(ViewModel.IsMultilinePassword), Mode=OneWay}" />
-                    <TextBlock x:Name="PasswordInputHint" TextWrapping="Wrap"
+                    <TextBlock x:Name="PasswordInputHint" TextWrapping="Wrap" Visibility="Collapsed"
                                automation:AutomationProperties.LiveSetting="Polite" />
                     <TextBlock
                         Foreground="{ThemeResource SystemFillColorCriticalBrush}"
@@ -64,6 +56,22 @@
                         TextWrapping="Wrap"
                         Visibility="{x:Bind HasText(ViewModel.TextError), Mode=OneWay}"
                         automation:AutomationProperties.LiveSetting="Assertive" />
+                    <!-- Password: the account hint shows only on hover of the info icon -->
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <CheckBox x:Name="PasswordCheckBox"
+                                  MinWidth="0"
+                                  Content="{x:Bind PasswordText}"
+                                  IsChecked="{x:Bind ViewModel.IsPassword, Mode=OneWay}"
+                                  Checked="OnPasswordInput" Unchecked="OnPasswordInput"
+                                  automation:AutomationProperties.Name="Password"
+                                  automation:AutomationProperties.HelpText="{x:Bind PasswordAccountHint}" />
+                        <FontIcon VerticalAlignment="Center"
+                                  FontSize="14"
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  Glyph="&#xE946;"
+                                  ToolTipService.ToolTip="{x:Bind PasswordAccountHint}"
+                                  automation:AutomationProperties.Name="Password protection details" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Label -->

@@ -144,7 +144,6 @@ internal sealed class WindowsHostBoundary : HostBoundary
         public Task NavigateAsync(PageKind page, bool show) => window.ShowPageWithoutActivationAsync(page, show);
         public Task<bool> CanExitAsync() => window.CanExitAsync();
         public void SetInteractionEnabled(bool enabled) => window.SetInteractionEnabled(enabled);
-        public void SetHotkeyStatus(HotkeyStatus status) => window.SetHotkeyStatus(status);
         public void Dispose() => window.CloseForExit();
     }
     private sealed class PopupSurface(PopupWindow window, Func<HWND> owner, Func<bool> canShowCaptured) : IPopupWindow

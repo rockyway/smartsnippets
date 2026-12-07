@@ -134,7 +134,6 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
     {
         if (_disposed) return;
         var status = _desktop?.Hotkeys.Status ?? new UnavailableHotkeyManager(Settings.Hotkey).Status;
-        _main?.SetHotkeyStatus(status);
         _tray?.SetHotkeyState(status.IsRegistered, _popupVisible);
     }
 
