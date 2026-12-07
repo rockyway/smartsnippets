@@ -24,6 +24,7 @@
         <NavigationView
             x:Name="Navigation"
             Grid.Row="1"
+            AlwaysShowHeader="False"
             IsBackButtonVisible="Collapsed"
             IsPaneOpen="False"
             IsSettingsVisible="False"
@@ -31,13 +32,6 @@
             OpenPaneLength="180"
             PaneDisplayMode="Left"
             SelectionChanged="OnSelectionChanged">
-            <NavigationView.Resources>
-                <!-- Shortcut status sits at the top-left edge of the page panel (WinUI default is 56,44,0,0). -->
-                <Thickness x:Key="NavigationViewHeaderMargin">10,8,0,0</Thickness>
-            </NavigationView.Resources>
-            <NavigationView.Header>
-                <TextBlock x:Name="NativeStatusText" Text="Global shortcut status is loading." TextWrapping="Wrap" FontSize="14" />
-            </NavigationView.Header>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="SnippetsItem" Content="Snippets" Tag="Snippets">
                     <NavigationViewItem.Icon>

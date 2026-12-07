@@ -4,11 +4,11 @@ Controls/SnippetEditor.xaml|0|Loaded|OnEditorLoaded
 Controls/SnippetEditor.xaml|0|Unloaded|OnEditorUnloaded
 Controls/SnippetEditor.xaml|2|Invoked|OnSaveAccelerator
 Controls/SnippetEditor.xaml|3|Invoked|OnDiscardAccelerator
-Controls/SnippetEditor.xaml|11|Checked|OnPasswordInput
-Controls/SnippetEditor.xaml|11|Unchecked|OnPasswordInput
-Controls/SnippetEditor.xaml|14|TextChanged|OnTextInput
-Controls/SnippetEditor.xaml|15|PasswordChanged|OnPasswordTextInput
-Controls/SnippetEditor.xaml|15|Paste|OnPasswordPaste
+Controls/SnippetEditor.xaml|19|Checked|OnPasswordInput
+Controls/SnippetEditor.xaml|19|Unchecked|OnPasswordInput
+Controls/SnippetEditor.xaml|11|TextChanged|OnTextInput
+Controls/SnippetEditor.xaml|12|PasswordChanged|OnPasswordTextInput
+Controls/SnippetEditor.xaml|12|Paste|OnPasswordPaste
 Controls/SnippetEditor.xaml|26|TextChanged|OnLabelInput
 Controls/SnippetEditor.xaml|27|Toggled|OnCustomLabelInput
 Controls/SnippetEditor.xaml|35|SelectionChanged|OnFolderSelectionChanged

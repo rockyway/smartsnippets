@@ -109,9 +109,6 @@ public sealed partial class MainWindow : Window
     internal event EventHandler? Foregrounded;
 
     internal void SetInteractionEnabled(bool enabled) => Navigation.IsEnabled = enabled;
-    internal void SetHotkeyStatus(HotkeyStatus status) => NativeStatusText.Text = status.IsRegistered
-        ? status.Message + " Focus a target app, press the shortcut, then Enter to insert."
-        : status.Message;
 
     public bool IsHidden => !AppWindow.IsVisible;
 
@@ -187,11 +184,6 @@ public sealed partial class MainWindow : Window
 #if SMARTSNIPPETS_MEASURE
         RestoreMeasurementPageState(page);
 #endif
-        // The shortcut status is a Snippets-page hint; other pages have their own titles.
-        var showHint = kind == PageKind.Snippets;
-        NativeStatusText.Visibility = showHint ? Visibility.Visible : Visibility.Collapsed;
-        // A collapsed header still reserves its row; hide it so page titles sit at the top edge.
-        Navigation.AlwaysShowHeader = showHint;
         Navigation.Content = page;
         _suppressSelection = true;
         Navigation.SelectedItem = ItemFor(kind);

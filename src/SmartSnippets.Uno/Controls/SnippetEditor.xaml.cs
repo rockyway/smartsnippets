@@ -99,7 +99,7 @@ public sealed partial class SnippetEditor : UserControl
             if (box.Password.IndexOfAny(['\r', '\n']) >= 0)
             {
                 SyncInputs();
-                PasswordInputHint.Text = UiText.PasswordPasteHint;
+                SetPasswordInputHint(UiText.PasswordPasteHint);
                 return;
             }
             _viewModel.Text = box.Password;
@@ -123,7 +123,7 @@ public sealed partial class SnippetEditor : UserControl
                 || !editor.CanEditPassword || editor.Text != original) return;
             if (text.IndexOfAny(['\r', '\n']) >= 0)
             {
-                PasswordInputHint.Text = UiText.PasswordPasteHint;
+                SetPasswordInputHint(UiText.PasswordPasteHint);
                 return;
             }
             // PasswordBox exposes no selection range. Explicit whole-value replacement avoids a
@@ -135,8 +135,15 @@ public sealed partial class SnippetEditor : UserControl
         catch (Exception)
         {
             if (generation == _inputGeneration && ReferenceEquals(editor, _viewModel) && !_inputUnloaded)
-                PasswordInputHint.Text = UiText.PasswordPasteFailed;
+                SetPasswordInputHint(UiText.PasswordPasteFailed);
         }
+    }
+
+    // An empty TextBlock still takes a line; collapse it so the Password row sits right under the text.
+    private void SetPasswordInputHint(string text)
+    {
+        PasswordInputHint.Text = text;
+        PasswordInputHint.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ClearInputs()
@@ -147,7 +154,7 @@ public sealed partial class SnippetEditor : UserControl
         {
             SnippetTextBox.Text = string.Empty;
             SnippetPasswordBox.Password = string.Empty;
-            PasswordInputHint.Text = string.Empty;
+            SetPasswordInputHint(string.Empty);
         }
         finally { _syncingInput = false; }
     }
@@ -155,7 +162,7 @@ public sealed partial class SnippetEditor : UserControl
     private void SyncInputs()
     {
         _inputGeneration++;
-        PasswordInputHint.Text = string.Empty;
+        SetPasswordInputHint(string.Empty);
         if (_viewModel?.IsLoading == true) return;
         _syncingInput = true;
         try
@@ -174,7 +181,7 @@ public sealed partial class SnippetEditor : UserControl
                 var text = editor?.Text ?? string.Empty;
                 if (SnippetTextBox.Text != text) SnippetTextBox.Text = text;
             }
-            PasswordInputHint.Text = string.Empty;
+            SetPasswordInputHint(string.Empty);
         }
         finally { _syncingInput = false; }
     }
