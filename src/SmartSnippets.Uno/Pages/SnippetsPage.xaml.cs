@@ -31,6 +31,7 @@ public sealed partial class SnippetsPage : Page, IGuardedPage
     private ITextSizeService? _textSize;
     private bool _isWide;
     private bool _narrowShowsEditor;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Microsoft.UI.Xaml.Controls.Primitives.SelectorItem, RightTappedEventHandler> _rowRightTapHandlers = new();
 
     public SnippetsPage()
     {
@@ -252,18 +253,23 @@ public sealed partial class SnippetsPage : Page, IGuardedPage
     private void OnSnippetContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs e)
     {
         Controls.HoverDetailsSurface.CancelActive(XamlRoot);
-        e.ItemContainer.RightTapped -= OnSnippetRightTapped;
-        e.ItemContainer.RightTapped += OnSnippetRightTapped;
+        // Capture the strongly typed container: under Native AOT the untyped routed-event sender does not
+        // project back to ListViewItem (same fix as the popup list, including the keyboard path in OnListKeyDown).
+        // Reuse the delegate for recycled containers.
+        var container = e.ItemContainer;
+        var handler = _rowRightTapHandlers.GetValue(container, key => (_, args) => OnSnippetRightTapped(key, args));
+        container.RemoveHandler(UIElement.RightTappedEvent, handler);
+        container.AddHandler(UIElement.RightTappedEvent, handler, true);
     }
 
-    private void OnSnippetRightTapped(object sender, RightTappedRoutedEventArgs e)
+    private void OnSnippetRightTapped(Microsoft.UI.Xaml.Controls.Primitives.SelectorItem container, RightTappedRoutedEventArgs e)
     {
-        if (sender is not ListViewItem container || container.Content is not SnippetRowViewModel row) return;
+        if (container.Content is not SnippetRowViewModel row) return;
         e.Handled = true;
         ShowSnippetMenu(container, row, e.GetPosition(container));
     }
 
-    private void ShowSnippetMenu(ListViewItem container, SnippetRowViewModel row, Windows.Foundation.Point? position = null)
+    private void ShowSnippetMenu(Microsoft.UI.Xaml.Controls.Primitives.SelectorItem container, SnippetRowViewModel row, Windows.Foundation.Point? position = null)
     {
         if (_viewModel is not { } vm) return;
         Controls.HoverDetailsSurface.CancelActive(XamlRoot);
@@ -286,7 +292,7 @@ public sealed partial class SnippetsPage : Page, IGuardedPage
     {
         if ((e.Key == VirtualKey.Application || (e.Key == VirtualKey.F10 &&
             (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0)) &&
-            SnippetList.SelectedItem is SnippetRowViewModel row && SnippetList.ContainerFromItem(row) is ListViewItem container)
+            SnippetList.SelectedItem is SnippetRowViewModel row && SnippetList.ContainerFromItem(row) is Microsoft.UI.Xaml.Controls.Primitives.SelectorItem container)
         {
             e.Handled = true;
             ShowSnippetMenu(container, row);
