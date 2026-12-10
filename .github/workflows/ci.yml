@@ -1,9 +1,9 @@
 name: CI
 
 on:
-  # Runs when work lands on main, skipping commits that only touch documentation.
+  # Runs when work lands on develop or main, skipping commits that only touch documentation.
   push:
-    branches: [main]
+    branches: [develop, main]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -32,19 +32,31 @@ jobs:
         run: dotnet test tests/SmartSnippets.Core.Tests
       - name: Presentation tests
         run: dotnet test tests/SmartSnippets.Presentation.Tests
-      - name: Import budget (Release)
-        run: dotnet test tests/SmartSnippets.Presentation.Tests -c Release --filter "Category=Budget"
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/SmartSnippets.Uno/global.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Uno composition and behavior tests (pinned SDK cwd)
+        working-directory: src/SmartSnippets.Uno
+        run: dotnet test ../../tests/SmartSnippets.Uno.Tests -c Release -p:ContinuousIntegrationBuild=true
+      - name: AOT validator negative tests
+        run: python -B -m unittest discover -s scripts/tests -q
       - name: AOT publish + warning gate
         shell: pwsh
         run: |
-          ./scripts/publish-aot.ps1 -Output publish -Version "0.0.0-ci.${{ github.run_number }}" -BuildNumber ${{ github.run_number }}
+          ./scripts/publish-uno-aot.ps1 -Version "0.0.0-ci.${{ github.run_number }}" -BuildNumber ${{ github.run_number }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check stamped version
         shell: pwsh
         run: |
-          $info = (Get-Item publish/SmartSnippets.App.exe).VersionInfo
+          $info = (Get-Item publish/SmartSnippets.exe).VersionInfo
           if (($info.ProductVersion -split '\+')[0] -ne '0.0.0-ci.${{ github.run_number }}' -or $info.FileVersion -ne '0.0.0.${{ github.run_number }}') { throw 'Version stamp mismatch' }
       - uses: actions/upload-artifact@v7
         with:
           name: SmartSnippets-win-x64-aot
           path: publish/
+      # Timing budgets run last so a slow hosted runner never hides the Uno tests or the AOT gate.
+      - name: Import budget (Release)
+        run: dotnet test tests/SmartSnippets.Presentation.Tests -c Release --filter "Category=Budget"

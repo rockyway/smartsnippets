@@ -4,6 +4,7 @@ using SmartSnippets.Core.Domain;
 using SmartSnippets.Core.Logging;
 using SmartSnippets.Core.Query;
 using SmartSnippets.Core.Porting;
+using SmartSnippets.Core.Security;
 
 namespace SmartSnippets.Core.Store;
 
@@ -25,11 +26,14 @@ public sealed class SnippetStore : ISnippetStore
     private IReadOnlyList<SnippetView> _views = [];
 
     public SnippetStore(SqliteConnectionFactory factory, TimeProvider time)
+        : this(factory, time, UnavailableSecretProtector.Instance) { }
+
+    public SnippetStore(SqliteConnectionFactory factory, TimeProvider time, ISecretProtector protector)
     {
         _factory = factory;
         _time = time;
         _folderRepository = new FolderRepository(factory);
-        _snippetRepository = new SnippetRepository(factory);
+        _snippetRepository = new SnippetRepository(factory, protector);
     }
 
     public event EventHandler<StoreChangedEventArgs>? Changed;
@@ -62,22 +66,16 @@ public sealed class SnippetStore : ISnippetStore
         var (newFolders, newSnippets) = Write("import_snippets", (c, tx) =>
         {
             var ids = new Dictionary<string, long>(plan.ExistingFolderIds, StringComparer.Ordinal);
-            var folders = new List<Folder>();
-            foreach (var name in plan.NewFolderNames)
-            {
-                var key = FolderNameRules.Key(name);
-                var folder = _folderRepository.Insert(c, tx, name, key, now);
-                folders.Add(folder);
-                ids.Add(key, folder.Id);
-            }
-            var snippets = new List<Snippet>(plan.Snippets.Count);
-            foreach (var snippet in plan.Snippets)
+            var folders = _folderRepository.InsertMany(c, tx,
+                [.. plan.NewFolderNames.Select(name => (name, FolderNameRules.Key(name)))], now);
+            foreach (var folder in folders) ids.Add(FolderNameRules.Key(folder.Name), folder.Id);
+            var snippets = _snippetRepository.InsertImportedMany(c, tx, [.. plan.Snippets.Select(snippet =>
             {
                 var stats = snippet.Stats ?? new ImportStats(now, now, null, 0);
-                snippets.Add(_snippetRepository.InsertImported(c, tx, snippet.Text, snippet.Label, snippet.IsLabelCustom,
+                return new ImportedSnippetRow(snippet.Text, snippet.Label, snippet.IsLabelCustom,
                     snippet.FolderKey is { } key ? ids[key] : null, snippet.Tags,
-                    stats.CreatedAt, stats.UpdatedAt, stats.LastUsedAt, stats.UsageCount));
-            }
+                    stats.CreatedAt, stats.UpdatedAt, stats.LastUsedAt, stats.UsageCount);
+            })]);
             return (folders, snippets);
         });
         Publish([.. _folders, .. newFolders], [.. _snippets, .. newSnippets]);
@@ -98,7 +96,7 @@ public sealed class SnippetStore : ISnippetStore
         var (label, isCustom, tags, _) = prepared;
         var now = _time.GetUtcNow();
         var created = Write("create_snippet", (c, tx) =>
-            _snippetRepository.Insert(c, tx, draft.Text, label, isCustom, draft.FolderId, tags, now));
+            _snippetRepository.Insert(c, tx, draft.Text, label, isCustom, draft.FolderId, tags, now, draft.IsPassword));
 
         Publish(_folders, [.. _snippets, created]);
         Raise(StoreChangeKind.SnippetCreated, created.Id, [created.Id]);
@@ -123,7 +121,7 @@ public sealed class SnippetStore : ISnippetStore
         var (label, isCustom, tags, _) = prepared;
         var now = Stored(_time.GetUtcNow());
         var found = Write("update_snippet", (c, tx) =>
-            _snippetRepository.Update(c, tx, id, draft.Text, label, isCustom, draft.FolderId, tags, now));
+            _snippetRepository.Update(c, tx, id, draft.Text, label, isCustom, draft.FolderId, tags, now, draft.IsPassword));
         if (!found)
         {
             return StoreResult<Snippet>.Fail(ValidationError.SnippetNotFound);
@@ -134,6 +132,7 @@ public sealed class SnippetStore : ISnippetStore
             Text = draft.Text,
             Label = label,
             IsLabelCustom = isCustom,
+            IsPassword = draft.IsPassword,
             FolderId = draft.FolderId,
             Tags = tags,
             UpdatedAt = now,
@@ -296,6 +295,10 @@ public sealed class SnippetStore : ISnippetStore
 
     private static StoreException ToStoreException(Exception ex)
     {
+        if (ex is SecretProtectionException)
+            return new StoreException(StoreFailure.SecretProtection,
+                "Password data could not be protected or read. Restore the original Windows profile/key or a compatible backup.");
+
         if (ex is SqliteException sqlite)
         {
             return sqlite.SqliteErrorCode switch
@@ -321,7 +324,7 @@ public sealed class SnippetStore : ISnippetStore
         {
             return action();
         }
-        catch (Exception ex) when (ex is SqliteException or IOException)
+        catch (Exception ex) when (ex is SqliteException or IOException or SecretProtectionException)
         {
             // Never pass the exception: SQLite trigger and I/O messages can contain private data.
             AppLog.Error("store_write_failed", null,
@@ -342,6 +345,9 @@ public sealed class SnippetStore : ISnippetStore
 
     private (string Label, bool IsCustom, IReadOnlyList<string> Tags, ValidationError? Error) Prepare(SnippetDraft draft)
     {
+        if (draft.IsPassword && (!draft.IsLabelCustom || string.IsNullOrWhiteSpace(draft.Label)))
+            return (draft.Label, true, [], ValidationError.LabelRequired);
+
         var tags = TagList.Parse(draft.TagsInput);
         var (label, isCustom) = LabelSuggester.ResolveLabel(draft, tags);
         var errors = SnippetValidator.Validate(draft.Text, label);
