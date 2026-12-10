@@ -28,6 +28,9 @@ public sealed record AppSettings
 
     public SortField PopupSort { get; init; } = SortField.LastUsed;
 
+    /// <summary>Background update checks for installed copies; on unless the user turns it off.</summary>
+    public bool UpdateCheckEnabled { get; init; } = true;
+
     public AppSettings WithHotkey(HotkeyGesture gesture) =>
         this with { HotkeyModifiers = gesture.Modifiers, HotkeyKey = gesture.Key };
 
@@ -44,6 +47,7 @@ public sealed record AppSettings
             HotkeyKey = ReadUInt(store, SettingsKeys.HotkeyKey, d.HotkeyKey),
             PopupLayout = ReadEnum(store, SettingsKeys.PopupLayout, d.PopupLayout),
             PopupSort = ReadEnum(store, SettingsKeys.PopupSort, d.PopupSort),
+            UpdateCheckEnabled = ReadBool(store, SettingsKeys.UpdateCheckEnabled, d.UpdateCheckEnabled),
         };
     }
 
@@ -62,6 +66,7 @@ public sealed record AppSettings
         store.Set(SettingsKeys.TextSizeCustom, Clamp(CustomTextSize, 14).ToString("R", CultureInfo.InvariantCulture));
         store.Set(SettingsKeys.HotkeyModifiers, HotkeyModifiers.ToString(CultureInfo.InvariantCulture));
         store.Set(SettingsKeys.HotkeyKey, HotkeyKey.ToString(CultureInfo.InvariantCulture));
+        store.Set(SettingsKeys.UpdateCheckEnabled, UpdateCheckEnabled ? "true" : "false");
     }
 
     private static double Clamp(double value, double fallback) =>
@@ -77,6 +82,23 @@ public sealed record AppSettings
         }
 
         if (Enum.TryParse<T>(raw, ignoreCase: true, out var value) && Enum.IsDefined(value))
+        {
+            return value;
+        }
+
+        AppLog.Info("settings_invalid", $"key={key}");
+        return fallback;
+    }
+
+    private static bool ReadBool(ISettingsStore store, string key, bool fallback)
+    {
+        var raw = store.Get(key);
+        if (raw is null)
+        {
+            return fallback;
+        }
+
+        if (bool.TryParse(raw, out var value))
         {
             return value;
         }

@@ -26,6 +26,15 @@ public static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+#if !SMARTSNIPPETS_MEASURE
+        // Must run before any other startup work: installer hooks launch this exe with --veloapp-* arguments.
+        // Auto-apply is off because a second launch or an administrator relaunch would otherwise swap the files
+        // under the running instance; updates are applied only from UnoAppHost.ExitAsync.
+        Velopack.VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => Services.InstallerHooks.RemoveStartupEntry())
+            .Run();
+#endif
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
         StartInBackground = args.Contains("--background", StringComparer.OrdinalIgnoreCase);

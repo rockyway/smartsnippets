@@ -122,6 +122,16 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private void OnUpdateCheckToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_rebinding && _viewModel is not null)
+        {
+            _viewModel.UpdateCheckEnabled = UpdateCheckToggle.IsOn;
+        }
+    }
+
+    private Visibility ShownIf(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+
     // Return Visibility, not bool: a bool-returning function binding on Visibility generated uncompilable
     // code (CS0103 'obj' in SettingsPage.g.cs, CI run #32).
     private Visibility IsError(StatusSeverity severity) =>

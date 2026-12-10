@@ -53,8 +53,10 @@ Pages/SettingsPage.xaml|28|LostFocus|OnCustomSizeLostFocus
 Pages/SettingsPage.xaml|32|SelectionChanged|OnThemeSelectionChanged
 Pages/SettingsPage.xaml|37|SelectionChanged|OnPaletteSelectionChanged
 Pages/SettingsPage.xaml|43|Toggled|OnStartupToggled
-Pages/SettingsPage.xaml|46|Command|{x:Bind ViewModel.PreviewGlobalDialogCommand}
-Pages/SettingsPage.xaml|47|Command|{x:Bind ViewModel.RestartAsAdministratorCommand}
+Pages/SettingsPage.xaml|47|Toggled|OnUpdateCheckToggled
+Pages/SettingsPage.xaml|49|Command|{x:Bind ViewModel.RestartToUpdateCommand}
+Pages/SettingsPage.xaml|52|Command|{x:Bind ViewModel.PreviewGlobalDialogCommand}
+Pages/SettingsPage.xaml|53|Command|{x:Bind ViewModel.RestartAsAdministratorCommand}
 Pages/SnippetsPage.xaml|0|Loaded|OnLoaded
 Pages/SnippetsPage.xaml|15|Invoked|OnNewAccelerator
 Pages/SnippetsPage.xaml|16|Invoked|OnFindAccelerator

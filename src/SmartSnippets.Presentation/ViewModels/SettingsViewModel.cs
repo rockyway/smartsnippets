@@ -25,6 +25,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IElevation _elevation;
     private readonly Action? _requestExit;
     private readonly Action? _previewGlobalDialog;
+    private readonly IUpdateService _updates;
+    private readonly Func<Task>? _restartToUpdate;
 
     private AppSettings _settings;
     private bool _suppressStartupToggle;
@@ -46,6 +48,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _startAtLogin;
+
+    [ObservableProperty]
+    private bool _updateCheckEnabled;
 
     [ObservableProperty]
     private HotkeyGesture? _candidateGesture;
@@ -86,7 +91,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IHotkeyManager hotkey,
         IElevation elevation,
         Action? requestExit = null,
-        Action? previewGlobalDialog = null)
+        Action? previewGlobalDialog = null,
+        IUpdateService? updates = null,
+        Func<Task>? restartToUpdate = null)
     {
         _settings = initial;
         _settingsStore = settingsStore;
@@ -97,6 +104,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _elevation = elevation;
         _requestExit = requestExit;
         _previewGlobalDialog = previewGlobalDialog;
+        _updates = updates ?? new UnavailableUpdateService();
+        _restartToUpdate = restartToUpdate;
+        _updateCheckEnabled = initial.UpdateCheckEnabled;
 
         _selectedTheme = initial.Theme;
         _selectedPalette = initial.ColorPalette;
@@ -108,6 +118,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         RefreshHotkeyStatus();
         _hotkey.StatusChanged += OnHotkeyStatusChanged;
+        _updates.StateChanged += OnUpdateStateChanged;
     }
 
     public ITextSizeService TextSize { get; }
@@ -118,6 +129,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public List<string> CurrentHotkeyParts => [.. SplitKeys(CurrentHotkeyDisplay)];
 
     public string StartAtLoginHint => UiText.StartAtLoginHint;
+
+    /// <summary>False for copies that were not installed (zip or debug); the update controls stay hidden.</summary>
+    public bool UpdatesSupported => _updates.State != UpdateState.Unsupported;
+
+    public bool CanRestartToUpdate => _updates.State == UpdateState.Downloaded;
+
+    public string UpdateStatusText => UiText.UpdateStatus(_updates.State, UpdateCheckEnabled, _updates.PendingVersion);
+
+    public string UpdateCheckHint => UiText.UpdateCheckHint;
+
+    public string UpdateCheckToggleName => UiText.UpdateCheckToggleName;
+
+    public string UpdateRestartButtonText => UiText.UpdateRestartButton;
 
     public string PreviewGlobalDialogText => UiText.PreviewGlobalDialog;
 
@@ -147,7 +171,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public bool IsStatusVisible => StatusMessage.Length > 0;
 
-    public void Dispose() => _hotkey.StatusChanged -= OnHotkeyStatusChanged;
+    public void Dispose()
+    {
+        _hotkey.StatusChanged -= OnHotkeyStatusChanged;
+        _updates.StateChanged -= OnUpdateStateChanged;
+    }
 
     /// <summary>
     /// Called by the shortcut recorder with the captured keys. A valid gesture is applied immediately;
@@ -225,6 +253,27 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         StartAtLogin = !value;
         _suppressStartupToggle = false;
         SetStatus(result.Message, StatusSeverity.Error);
+    }
+
+    partial void OnUpdateCheckEnabledChanged(bool value)
+    {
+        _updates.Enabled = value;
+        _settings = _settings with { UpdateCheckEnabled = value };
+        Persist();
+        OnPropertyChanged(nameof(UpdateStatusText));
+    }
+
+    [RelayCommand]
+    private async Task RestartToUpdate()
+    {
+        if (_restartToUpdate is not null && CanRestartToUpdate) await _restartToUpdate();
+    }
+
+    private void OnUpdateStateChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(UpdatesSupported));
+        OnPropertyChanged(nameof(CanRestartToUpdate));
+        OnPropertyChanged(nameof(UpdateStatusText));
     }
 
     [RelayCommand]

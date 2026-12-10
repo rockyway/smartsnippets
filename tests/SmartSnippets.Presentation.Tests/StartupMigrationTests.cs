@@ -95,6 +95,19 @@ public class StartupMigrationTests
     }
 
     [Fact]
+    public void ZipStartupEntryMovesToTheInstalledCurrentFolderAndStaysStableAcrossUpdates()
+    {
+        // Velopack always launches <install>\current\SmartSnippets.exe, so one write survives every later update.
+        var zip = Path.Combine(Path.GetTempPath(), "Programs", "SmartSnippets", "SmartSnippets.exe");
+        var installed = Path.Combine(Path.GetTempPath(), "PMTLabs.SmartSnippets", "current", "SmartSnippets.exe");
+        var registry = new FakeRegistry { Value = $"\"{zip}\" --background", Kind = RegistryValueKind.String };
+        Assert.Equal(StartupMigrationResult.Migrated, StartupMigration.Run(registry, installed));
+        Assert.Equal($"\"{installed}\" --background", registry.Value);
+        Assert.Equal(StartupMigrationResult.Unchanged, StartupMigration.Run(registry, installed));
+        Assert.Equal(1, registry.Writes);
+    }
+
+    [Fact]
     public void ObsoleteRegistrationRemovalFailureIsNonfatalAndLeavesOfficialValueUntouched()
     {
         var registry = new FakeRegistry { FailCleanup = true, Value = "sentinel", Kind = RegistryValueKind.String };
