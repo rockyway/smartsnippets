@@ -63,7 +63,9 @@ public sealed partial class PopupWindow
                 OnContainerContentChanging(PopupList, new() { Item = row, ItemContainer = container });
                 Assert.True(container.IsEnabled); Assert.True(container.IsTabStop);
                 // Native AOT can project the routed sender as a different object.
+                var shows = MenuFlyout.ShowCount;
                 container.RaiseRightTap(new() { Handled = true }, new object()); var menu = Assert.IsType<MenuFlyout>(MenuFlyout.LastShown);
+                Assert.Equal(shows + 1, MenuFlyout.ShowCount); // one menu, not one per preparation
                 Assert.Equal(4, menu.Items.Count); Assert.True(menu.Items[0].IsEnabled); Assert.True(menu.Items[1].IsEnabled);
                 menu.Items[0].Invoke(); await last; Assert.Equal(1, native.Copies);
                 menu.Items[1].Invoke(); await last; Assert.Equal(1, native.Sends);

@@ -278,7 +278,9 @@ namespace Microsoft.UI.Xaml.Controls
         public void ApplyTemplate() { }
         public object? SelectedItem { get; set; }
         public object? ItemsSource { get; set; }
-        public object? ContainerFromItem(object item) => new ListViewItem { Content = item };
+        // Native AOT can project a realized container as its base type; tests swap the factory to cover that.
+        public Func<object, object?> ContainerFactory { get; set; } = item => new ListViewItem { Content = item };
+        public object? ContainerFromItem(object item) => ContainerFactory(item);
         public void ScrollIntoView(object item) { }
     }
     public class ListViewItem : Primitives.SelectorItem
@@ -303,12 +305,13 @@ namespace Microsoft.UI.Xaml.Controls
     public class MenuFlyout
     {
         public static MenuFlyout? LastShown { get; private set; }
+        public static int ShowCount { get; private set; }
         public Style? MenuFlyoutPresenterStyle { get; set; }
         public List<MenuFlyoutItem> Items { get; } = [];
         public bool IsOpen { get; private set; }
         public event EventHandler<object>? Opening;
         public event EventHandler<object>? Closed;
-        public void ShowAt(FrameworkElement element, Primitives.FlyoutShowOptions? options = null) { LastShown = this; Opening?.Invoke(this, new()); IsOpen = true; }
+        public void ShowAt(FrameworkElement element, Primitives.FlyoutShowOptions? options = null) { LastShown = this; ShowCount++; Opening?.Invoke(this, new()); IsOpen = true; }
         public void Hide() { if (!IsOpen) return; IsOpen = false; Closed?.Invoke(this, new()); }
     }
     public enum InfoBarSeverity { Informational, Success, Warning, Error }

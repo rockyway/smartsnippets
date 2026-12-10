@@ -166,12 +166,25 @@ public sealed partial class SnippetsPage
             case "OnListKeyDown":
                 var id = f.Host.Store.CreateSnippet(new("body", "label", true, null, "")).Value!.Id;
                 vm.List.SelectedItem = vm.List.Items.Single(r => r.Id == id);
+                // Keyboard context menu: Native AOT can return the realized container as a plain SelectorItem.
+                SnippetList.SelectedItem = vm.List.SelectedItem;
+                SnippetList.ContainerFactory = item => new Microsoft.UI.Xaml.Controls.Primitives.SelectorItem { Content = item };
+                var keyShows = MenuFlyout.ShowCount;
+                var appKey = new KeyRoutedEventArgs { Key = VirtualKey.Application };
+                OnListKeyDown(this, appKey);
+                Assert.True(appKey.Handled); Assert.Equal(keyShows + 1, MenuFlyout.ShowCount);
+                Assert.Equal(4, Assert.IsType<MenuFlyout>(MenuFlyout.LastShown).Items.Count);
                 OnListKeyDown(this, new() { Key = VirtualKey.Delete }); Assert.Empty(f.Host.Store.Snippets); break;
             case "OnSnippetContainerContentChanging":
                 f.Host.Store.CreateSnippet(new("body", "label", true, null, ""));
                 var row = Assert.Single(vm.List.Items); var container = new ListViewItem { Content = row };
                 OnSnippetContainerContentChanging(SnippetList, new() { ItemContainer = container });
-                container.RaiseRightTap(new());
+                // Recycled containers can be prepared more than once; handled gestures still open the menu.
+                OnSnippetContainerContentChanging(SnippetList, new() { ItemContainer = container });
+                // Native AOT can project the routed sender as a different object.
+                var shows = MenuFlyout.ShowCount;
+                container.RaiseRightTap(new() { Handled = true }, new object());
+                Assert.Equal(shows + 1, MenuFlyout.ShowCount); // one menu, not one per preparation
                 var menu = Assert.IsType<MenuFlyout>(MenuFlyout.LastShown); Assert.Equal(4, menu.Items.Count);
                 Assert.False(menu.Items[0].IsEnabled); Assert.False(menu.Items[1].IsEnabled);
                 menu.Items[2].Invoke(); Assert.Equal(row.Id, vm.Editor!.SnippetId); break;
