@@ -10,7 +10,7 @@ Data, settings and logs stay in `%LOCALAPPDATA%\SmartSnippets`, outside either i
 
 ## Updates
 
-An installed copy looks for a newer release on GitHub shortly after it starts and every six hours after that, and downloads it in the background. It never restarts on its own. A tray notice says the update is ready; **Restart to update** in Settings applies it right away, and otherwise it is applied when you next exit the app. If an editor has unsaved changes, Exit and Restart to update ask whether to save first, as they always did.
+An installed copy looks for a newer release on GitHub shortly after it starts and every six hours after that, and downloads it in the background. It never restarts a running app on its own; a downloaded update that was not applied at exit is applied the next time the app starts. A tray notice says the update is ready; **Restart to update** in Settings applies it right away, and otherwise it is applied when you next exit the app. If an editor has unsaved changes, Exit and Restart to update ask whether to save first, as they always did.
 
 Updating needs a request to GitHub, the only network use the app has. The request carries no snippets or personal data. Turn **Check for updates automatically** off in Settings to stop it. A zip copy shows no update controls.
 
