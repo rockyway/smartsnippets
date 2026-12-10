@@ -1,5 +1,4 @@
 using System.Runtime.Versioning;
-using System.Security;
 
 namespace SmartSnippets.Uno.Services;
 
@@ -17,7 +16,7 @@ internal static class InstallerHooks
         {
             if (registration.IsEnabled()) registration.Disable();
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException or IOException)
+        catch (Exception)
         {
         }
     }

@@ -198,6 +198,37 @@ public sealed class UpdateCoordinatorTests
     }
 
     [Fact]
+    public void StateChanged_GoesThroughThePostCallback_AndIsDroppedAfterDispose()
+    {
+        var queue = new Queue<Action>();
+        var updates = new UpdateCoordinator(_engine, true, _clock.Delay, _failures.Add, TimeSpan.FromMinutes(1), TimeSpan.FromHours(6), queue.Enqueue);
+        var raised = 0;
+        updates.StateChanged += (_, _) => raised++;
+        _engine.Results.Enqueue(() => "0.1.1");
+        updates.Start();
+        _clock.Tick();
+        Assert.Equal(0, raised);          // nothing fires until the host's dispatcher runs the posted work
+        Assert.Equal(2, queue.Count);     // Checking, then Downloaded
+        updates.Dispose();
+        while (queue.Count > 0) queue.Dequeue()();
+        Assert.Equal(0, raised);          // queued before Dispose, so never delivered afterwards
+    }
+
+    [Fact]
+    public void StateChanged_IsDeliveredWhenTheDispatcherRuns()
+    {
+        var queue = new Queue<Action>();
+        using var updates = new UpdateCoordinator(_engine, true, _clock.Delay, _failures.Add, TimeSpan.FromMinutes(1), TimeSpan.FromHours(6), queue.Enqueue);
+        var raised = 0;
+        updates.StateChanged += (_, _) => raised++;
+        _engine.Results.Enqueue(() => "0.1.1");
+        updates.Start();
+        _clock.Tick();
+        while (queue.Count > 0) queue.Dequeue()();
+        Assert.Equal(2, raised);
+    }
+
+    [Fact]
     public void ApplyOnExit_OnlyWhenDownloaded_AndOnlyOnce()
     {
         _engine.Results.Enqueue(() => "0.1.1");

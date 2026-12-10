@@ -78,9 +78,9 @@ public sealed class UpdateCoordinator : IUpdateService, IDisposable
 
     private void BeginLoop()
     {
-        if (_loop is not null) return;
+        if (_loop is not null || State == UpdateState.Downloaded) return;
         var source = _loop = new CancellationTokenSource();
-        _lastLoop = RunAsync(_lastLoop, source.Token);
+        _lastLoop = RunAsync(_lastLoop, source);
     }
 
     private void StopLoop()
@@ -90,13 +90,17 @@ public sealed class UpdateCoordinator : IUpdateService, IDisposable
         if (State is UpdateState.Checking or UpdateState.Failed) Set(UpdateState.Idle);
     }
 
-    private async Task RunAsync(Task previous, CancellationToken token)
+    // Runs on the thread that called Start (the UI thread): every await resumes on its context, so State and
+    // PendingVersion are only touched there and `post` exists for hosts whose context is not that thread.
+    private async Task RunAsync(Task previous, CancellationTokenSource source)
     {
+        var token = source.Token;
         try
         {
             // A superseded loop may still be inside a check that cannot be cancelled; wait for it so checks never overlap.
             try { await previous; }
             catch (Exception) { }
+            token.ThrowIfCancellationRequested();
             await _delay(_firstDelay, token);
             while (!token.IsCancellationRequested)
             {
@@ -108,6 +112,11 @@ public sealed class UpdateCoordinator : IUpdateService, IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
+        finally
+        {
+            if (ReferenceEquals(_loop, source)) _loop = null;
+            source.Dispose();
+        }
     }
 
     private async Task CheckOnceAsync(CancellationToken token)
@@ -117,7 +126,7 @@ public sealed class UpdateCoordinator : IUpdateService, IDisposable
         try
         {
             var version = await _engine.CheckAndDownloadAsync(token);
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested || _disposed) return;
             PendingVersion = version;
             Set(version is null ? UpdateState.Idle : UpdateState.Downloaded);
         }

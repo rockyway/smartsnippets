@@ -27,6 +27,7 @@ public sealed class UpdateFlowTests
         arrange?.Invoke(f);
         await f.Start();
         f.Boundary.TickUpdates(); // first check fires, the fake engine reports 0.1.1
+        Assert.DoesNotContain(f.Boundary.Notices, n => n.Title == "Update ready"); // not before the dispatcher runs
         f.Boundary.Drain();       // state changes reach the UI thread through the dispatcher
         return (f, engine);
     }
@@ -95,6 +96,7 @@ public sealed class UpdateFlowTests
         Assert.Empty(engine.Applied); Assert.Equal(0, f.Boundary.Exits);
         await f.Host.ExitAsync();
         Assert.Equal([false], engine.Applied);
+        Assert.Equal(1, f.Boundary.Exits);
     });
 
     [Fact]

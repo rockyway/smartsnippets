@@ -144,7 +144,7 @@ Parallel paths checked: other exit routes (tray Exit, popup, main window) all re
 9. **CI.** `release.yml` stays as the green-main test gate but no longer creates the release (the signed release is published by the local script); fix or isolate the timing-budget step that failed on 2026-12-10. Verify: a CI run on the PR branch's merge to develop.
 10. **Docs.** Install guide, README (drop the "unsigned" and SmartScreen text, add installer and update behaviour and the network disclosure), release notes rewritten for 0.1.0 (written with the natural-writing skill). Verify: AC12 grep for "unsigned".
 11. **Re-release 0.1.0** (needs a fresh go-ahead before the destructive steps). PR to develop, develop to main with green CI; delete the GitHub release and the `v0.1.0` tag locally and on the remote; re-tag `v0.1.0` on the new main commit; run `scripts/release-signed.ps1` to publish installer, zip, hash and notes. Verify: downloaded `Setup.exe` and zip hashes match, signatures valid, a clean-profile install works.
-12. **Wiring audit.** Grep every route that reaches exit (`ExitAsync` callers), startup registration reads and `HttpClient` use; confirm each is covered by a test or the manual run in Task 8; confirm the measurement build excludes the updater.
+12. **Wiring audit.** Grep every route that reaches exit (`ExitAsync` callers), startup registration reads and `HttpClient` use; confirm each is covered by a test or the manual run in Task 8; confirm the measurement build does not run the updater.
 
 ## 7. Test strategy
 
