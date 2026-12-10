@@ -77,6 +77,14 @@ public sealed partial class SettingsPage
                 StartupToggle.IsOn = true; OnStartupToggled(this, new());
                 Assert.False(ViewModel.StartAtLogin); Assert.True(ViewModel.IsStatusVisible);
                 Assert.False(string.IsNullOrWhiteSpace(ViewModel.StatusMessage)); break;
+            case "OnUpdateCheckToggled":
+                UpdateCheckToggle.IsOn = false; OnUpdateCheckToggled(this, new());
+                Assert.False(ViewModel.UpdateCheckEnabled);
+                Assert.False(AppSettings.Load(f.Host.SettingsStore).UpdateCheckEnabled); break;
+            case "ViewModel.RestartToUpdateCommand":
+                // Nothing is downloaded in this fixture, so the button must refuse instead of exiting.
+                await Execute(ViewModel.RestartToUpdateCommand);
+                Assert.Equal(0, f.Boundary.Exits); Assert.False(ViewModel.CanRestartToUpdate); break;
             case "OnChangeClick":
                 OnChangeClick(this, new()); Assert.Equal(Visibility.Visible, Recorder.Visibility);
                 Assert.Equal(Visibility.Collapsed, KeycapsPanel.Visibility); break;

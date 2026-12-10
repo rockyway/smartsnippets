@@ -19,3 +19,4 @@ appsettings.Local.json
 
 # Agent worktrees
 .claude/worktrees/
+release-out/

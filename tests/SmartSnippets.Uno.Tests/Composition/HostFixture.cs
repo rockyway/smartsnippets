@@ -23,6 +23,16 @@ internal sealed class HostFixture : IDisposable
 internal sealed class TestBoundary : HostBoundary
 {
     internal Func<AppSettings, Action, Platforms.Windows.IDesktopServices>? DesktopFactory;
+    internal IUpdateEngine? UpdateEngine;
+    internal TaskCompletionSource UpdateTick = new();
+    internal override IUpdateEngine? CreateUpdateEngine() => UpdateEngine;
+    internal override Task UpdateDelay(TimeSpan span, CancellationToken token)
+    {
+        var tick = UpdateTick;
+        token.Register(() => tick.TrySetCanceled(token));
+        return tick.Task;
+    }
+    internal void TickUpdates() { var tick = UpdateTick; UpdateTick = new(); tick.TrySetResult(); }
     internal override Platforms.Windows.IDesktopServices? CreateDesktopServices(UnoAppHost host, AppSettings settings, Action hotkey) => DesktopFactory?.Invoke(settings, hotkey);
     internal TestDialogs Dialogs { get; } = new();
     internal TestFiles Files { get; } = new();
@@ -30,6 +40,7 @@ internal sealed class TestBoundary : HostBoundary
     internal List<PopupSurface> Popups { get; } = [];
     internal int Reports, Exits, Messages, MessageDisposals, TrayDisposals;
     internal TrayState? TrayState;
+    internal List<(string Title, string Message)> Notices { get; } = [];
     internal bool FailWindow;
     internal bool PopupAutoReady = true;
     internal Action? TrayPreview, TrayOpen, TraySettings, TrayExit;
@@ -60,7 +71,7 @@ internal sealed class TestBoundary : HostBoundary
     internal override ITray CreateTray(Action open, Action<nint> preview, Action settings, Action exit)
     {
         TrayOpen = open; TrayPreview = () => preview(0); TrayCaptured = preview; TraySettings = settings; TrayExit = exit;
-        return new TestTray(() => TrayDisposals++, (registered, visible) => TrayState = TrayStatePolicy.Compute(registered, visible));
+        return new TestTray(() => TrayDisposals++, (registered, visible) => TrayState = TrayStatePolicy.Compute(registered, visible), (title, message) => Notices.Add((title, message)));
     }
     internal TestSecretProtector Protector { get; } = new();
     internal override SmartSnippets.Core.Security.ISecretProtector CreateSecretProtector() => Protector;
@@ -68,10 +79,10 @@ internal sealed class TestBoundary : HostBoundary
     internal override void ReportStartupFailure(string message) { Reports++; StartupFailure = message; }
     internal override void Exit() => Exits++;
     private sealed class TestDispatcher(Queue<Action> queue) : IUiDispatcher { public void Post(Action action) => queue.Enqueue(action); }
-    private sealed class TestTray(Action dispose, Action<bool, bool> state) : ITray
+    private sealed class TestTray(Action dispose, Action<bool, bool> state, Action<string, string> notice) : ITray
     {
         public void Dispose() => dispose();
-        public void Notify(string title, string message) { }
+        public void Notify(string title, string message) => notice(title, message);
         public void SetHotkeyState(bool registered, bool popupVisible) => state(registered, popupVisible);
     }
     private sealed class Release(Action dispose) : IDisposable { public void Dispose() => dispose(); }

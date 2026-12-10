@@ -79,7 +79,7 @@ public sealed class AppSettingsTests
         new AppSettings().Save(store);
 
         Assert.Equal(
-            ["color_palette", "hotkey.key", "hotkey.modifiers", "popup.layout", "popup.sort", "text_size.custom", "text_size.preset", "theme"],
+            ["color_palette", "hotkey.key", "hotkey.modifiers", "popup.layout", "popup.sort", "text_size.custom", "text_size.preset", "theme", "updates.check_enabled"],
             store.Values.Keys.Order(StringComparer.Ordinal));
     }
 
@@ -186,5 +186,28 @@ public sealed class AppSettingsTests
         {
             System.Globalization.CultureInfo.CurrentCulture = old;
         }
+    }
+
+    [Fact]
+    public void UpdateCheck_DefaultsOnAndRoundTripsOff()
+    {
+        var store = new MemoryStore();
+        Assert.True(AppSettings.Load(store).UpdateCheckEnabled);
+
+        new AppSettings { UpdateCheckEnabled = false }.SaveShell(store);
+        Assert.Equal("false", store.Values[SettingsKeys.UpdateCheckEnabled]);
+        Assert.False(AppSettings.Load(store).UpdateCheckEnabled);
+
+        new AppSettings { UpdateCheckEnabled = true }.SaveShell(store);
+        Assert.Equal("true", store.Values[SettingsKeys.UpdateCheckEnabled]);
+        Assert.True(AppSettings.Load(store).UpdateCheckEnabled);
+    }
+
+    [Fact]
+    public void UpdateCheck_InvalidValueFallsBackToOn()
+    {
+        var store = new MemoryStore();
+        store.Values[SettingsKeys.UpdateCheckEnabled] = "maybe";
+        Assert.True(AppSettings.Load(store).UpdateCheckEnabled);
     }
 }

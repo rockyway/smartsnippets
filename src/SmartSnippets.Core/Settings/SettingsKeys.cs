@@ -11,4 +11,5 @@ public static class SettingsKeys
     public const string PopupLayout = "popup.layout";
     public const string PopupSort = "popup.sort";
     public const string ShellCloseHintShown = "shell.close_hint_shown";
+    public const string UpdateCheckEnabled = "updates.check_enabled";
 }

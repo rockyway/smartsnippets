@@ -92,6 +92,16 @@ public static class UiText
         $"Another app is already using {attempted}. Your hotkey is still {kept}. Try a different combination.";
     public static string TextSizeHint(double size) => $"{size:0.#} units. Custom accepts 10 to 32.";
     public const string StartAtLoginHint = "Starts in the background without opening the main window.";
+    public const string UpdateCheckHint = "Smart Snippets contacts GitHub to look for new versions. No snippets or personal data are sent.";
+    public const string UpdateCheckToggleName = "Check for updates automatically";
+    public const string UpdateRestartButton = "Restart to update";
+    public static string UpdateStatus(UpdateState state, bool enabled, string? version) => state switch
+    {
+        UpdateState.Checking => "Checking for updates...",
+        UpdateState.Downloaded => $"Version {version} is ready. Restart to apply it.",
+        UpdateState.Failed => "Could not check for updates. It will try again later.",
+        _ => enabled ? "Checks for updates in the background." : "Automatic update checks are off.",
+    };
 
     // Global popup.
     public const string PopupSearchPlaceholder = "Search label, text, folder, or tag";

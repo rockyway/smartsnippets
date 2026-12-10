@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 # Build/inspect only: no app launch, UI, clipboard, input, registry or profile access.
 [CmdletBinding()]
-param([string]$Version, [Nullable[int]]$BuildNumber, [ValidateRange(1, 64)][int]$MaxCpuCount = 4, [switch]$Measure,
+param([string]$Version, [Nullable[int]]$BuildNumber, [ValidateRange(1, 64)][int]$MaxCpuCount = 4, [switch]$Measure, [switch]$NoDestination,
     [ValidateSet('baseline','gc','trim','release','backdrop-off','gc-trim','gc-release','trim-release','combined')][string]$MeasureVariant)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -105,11 +105,21 @@ try {
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'measurement-variant.json')
         Copy-Item -LiteralPath $properties -Destination (Join-Path $output 'measurement-properties.json')
     }
-    if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
-    Copy-Item -LiteralPath $output -Destination $destination -Recurse
-    Write-Output $receipt
-    Write-Output "build_token=$token"
-    Write-Output "Published $(Split-Path -Leaf $destination)/SmartSnippets.exe"
+    # Release builds use -NoDestination: a running copy of publish/SmartSnippets.exe locks that folder, and the
+    # validated output below is already complete. The copy step gets its own stage so a lock is reported as one.
+    $stage = 'publish_copy'
+    if ($NoDestination) {
+        Write-Output $receipt
+        Write-Output "build_token=$token"
+        Write-Output "output_dir=$output"
+        Write-Output "Validated build output kept in place (no publish/ copy)"
+    } else {
+        if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
+        Copy-Item -LiteralPath $output -Destination $destination -Recurse
+        Write-Output $receipt
+        Write-Output "build_token=$token"
+        Write-Output "Published $(Split-Path -Leaf $destination)/SmartSnippets.exe"
+    }
     # Log paths and compiler diagnostics can contain user roots; do not print/upload them.
 } catch {
     Write-Error "Official build rejected stage=$stage; private evidence token=$token. No native artifact launched." -ErrorAction Continue
