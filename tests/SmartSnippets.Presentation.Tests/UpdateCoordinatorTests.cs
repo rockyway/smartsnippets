@@ -13,33 +13,43 @@ public sealed class UpdateCoordinatorTests
         public Queue<Func<string?>> Results { get; } = new();
         public int Checks;
         public List<bool> Applied { get; } = [];
+        public Func<CancellationToken, Task<string?>>? Custom;
+        public int Running, MaxRunning;
         public Task<string?> CheckAndDownloadAsync(CancellationToken cancellationToken)
         {
             Checks++;
+            if (Custom is not null) return Track(Custom(cancellationToken));
             var next = Results.Count > 0 ? Results.Dequeue() : () => null;
             try { return Task.FromResult(next()); }
             catch (Exception ex) { return Task.FromException<string?>(ex); }
         }
         public void ScheduleApplyOnExit(bool restart) => Applied.Add(restart);
+        private async Task<string?> Track(Task<string?> work)
+        {
+            MaxRunning = Math.Max(MaxRunning, ++Running);
+            try { return await work; } finally { Running--; }
+        }
     }
 
-    // A delay the test completes by hand, so every tick of the loop is deterministic.
+    // Each call gets its own delay; Tick() completes every delay that is waiting. Cancelling one never disturbs another.
     private sealed class ManualClock
     {
-        private TaskCompletionSource _tick = new();
+        private readonly List<TaskCompletionSource> _pending = [];
         public int Waits;
+        public List<TimeSpan> Spans { get; } = [];
         public Task Delay(TimeSpan span, CancellationToken token)
         {
-            Waits++;
-            var tick = _tick;
-            token.Register(() => tick.TrySetCanceled(token));
-            return tick.Task;
+            Waits++; Spans.Add(span);
+            var delay = new TaskCompletionSource();
+            _pending.Add(delay);
+            token.Register(() => delay.TrySetCanceled(token));
+            return delay.Task;
         }
         public void Tick()
         {
-            var tick = _tick;
-            _tick = new();
-            tick.TrySetResult();
+            var due = _pending.ToArray();
+            _pending.Clear();
+            foreach (var delay in due) delay.TrySetResult();
         }
     }
 
@@ -55,6 +65,7 @@ public sealed class UpdateCoordinatorTests
     {
         _engine.IsInstalled = false;
         using var updates = Create();
+        Assert.Equal(UpdateState.Unsupported, updates.State); // already unsupported before Start, so no control ever flashes
         updates.Start();
         _clock.Tick();
         Assert.Equal(UpdateState.Unsupported, updates.State);
@@ -84,6 +95,7 @@ public sealed class UpdateCoordinatorTests
         _clock.Tick();
         Assert.Equal(2, _engine.Checks);
         Assert.Equal(UpdateState.Idle, updates.State);
+        Assert.Equal([TimeSpan.FromMinutes(1), TimeSpan.FromHours(6)], _clock.Spans.Take(2));
     }
 
     [Fact]
@@ -91,15 +103,17 @@ public sealed class UpdateCoordinatorTests
     {
         _engine.Results.Enqueue(() => "0.1.1");
         using var updates = Create();
-        var changes = 0;
-        updates.StateChanged += (_, _) => changes++;
+        var seen = new List<UpdateState>();
+        updates.StateChanged += (_, _) => seen.Add(updates.State);
         updates.Start();
         _clock.Tick();
         Assert.Equal(UpdateState.Downloaded, updates.State);
         Assert.Equal("0.1.1", updates.PendingVersion);
-        Assert.True(changes >= 2);
+        Assert.Equal([UpdateState.Checking, UpdateState.Downloaded], seen);
+        var waits = _clock.Waits;
         _clock.Tick();
         Assert.Equal(1, _engine.Checks);
+        Assert.Equal(waits, _clock.Waits); // the loop ended; no timer keeps running after the download
     }
 
     [Fact]
@@ -128,6 +142,59 @@ public sealed class UpdateCoordinatorTests
         updates.Enabled = true;
         _clock.Tick();
         Assert.Equal(1, _engine.Checks);
+    }
+
+    [Fact]
+    public void ATimeoutThatIsNotOurCancellation_FailsTheCheckAndTheLoopKeepsRetrying()
+    {
+        _engine.Results.Enqueue(() => throw new TaskCanceledException("request timed out"));
+        _engine.Results.Enqueue(() => "0.1.1");
+        using var updates = Create();
+        updates.Start();
+        _clock.Tick();
+        Assert.Equal(UpdateState.Failed, updates.State);
+        Assert.Single(_failures);
+        Assert.IsType<TaskCanceledException>(_failures[0]);
+        _clock.Tick();
+        Assert.Equal(UpdateState.Downloaded, updates.State);
+    }
+
+    [Fact]
+    public void TogglingWhileACheckIsInFlight_NeverRunsTwoChecksAtOnce_AndStaysQuietWhileOff()
+    {
+        var gate = new TaskCompletionSource<string?>();
+        _engine.Custom = _ => gate.Task;
+        using var updates = Create();
+        updates.Start();
+        _clock.Tick();                     // check 1 starts and hangs
+        Assert.Equal(1, _engine.Checks);
+        updates.Enabled = false;
+        updates.Enabled = true;            // a second loop is created while check 1 is still running
+        _clock.Tick();
+        Assert.Equal(1, _engine.Checks);   // it waits for check 1 instead of overlapping it
+        gate.SetException(new HttpRequestException("offline")); // a failure arriving after the toggle is not reported
+        Assert.Empty(_failures);
+        Assert.Equal(1, _engine.MaxRunning);
+        _engine.Custom = null;
+        _clock.Tick();
+        Assert.Equal(2, _engine.Checks);
+        Assert.Equal(1, _engine.MaxRunning);
+    }
+
+    [Fact]
+    public void DisposeDuringACheck_RaisesNothingAfterwards()
+    {
+        var gate = new TaskCompletionSource<string?>();
+        _engine.Custom = _ => gate.Task;
+        var updates = Create();
+        var raised = 0;
+        updates.Start();
+        _clock.Tick();
+        updates.StateChanged += (_, _) => raised++;
+        updates.Dispose();
+        gate.SetException(new HttpRequestException("offline"));
+        Assert.Equal(0, raised);
+        Assert.Empty(_failures);
     }
 
     [Fact]
@@ -186,6 +253,9 @@ public sealed class SettingsUpdateTests
         vm.UpdateCheckEnabled = false;
         Assert.False(_updates.Enabled);
         Assert.Equal("false", _store.Values[SettingsKeys.UpdateCheckEnabled]);
+        vm.UpdateCheckEnabled = true;
+        Assert.True(_updates.Enabled);
+        Assert.Equal("true", _store.Values[SettingsKeys.UpdateCheckEnabled]);
     }
 
     [Fact]
@@ -195,6 +265,11 @@ public sealed class SettingsUpdateTests
         using var vm = Create();
         Assert.False(vm.UpdatesSupported);
         Assert.False(vm.CanRestartToUpdate);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        _updates.Raise(UpdateState.Idle);
+        Assert.True(vm.UpdatesSupported);
+        Assert.Contains(nameof(SettingsViewModel.UpdatesSupported), changed);
     }
 
     [Fact]
@@ -212,6 +287,7 @@ public sealed class SettingsUpdateTests
         Assert.True(vm.CanRestartToUpdate);
         Assert.Contains("0.1.1", vm.UpdateStatusText);
         Assert.Contains(nameof(SettingsViewModel.CanRestartToUpdate), changed);
+        Assert.Contains(nameof(SettingsViewModel.UpdateStatusText), changed);
         vm.RestartToUpdateCommand.Execute(null);
         Assert.Equal(1, restarts);
     }

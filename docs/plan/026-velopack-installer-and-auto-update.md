@@ -26,7 +26,7 @@ Users install Smart Snippets with one signed `Setup.exe` (per user, no admin pro
   4. First network use in a local-first app: Settings and docs must say so; request carries no snippet data or identifiers.
   5. Memory stays flat: no long-lived HTTP client or update objects between checks.
   6. Signed zip and `.sha256` stay as release assets.
-  7. Sign only `SmartSnippets.exe` and `Setup.exe` to spare the Trusted Signing budget.
+  7. Sign only what nobody else signs (`SmartSnippets.exe`, `e_sqlite3.dll`, and the installer's own executables via `vpk`) to spare the Trusted Signing budget.
   8. Version comes from the tag.
 - **Acceptance criteria:**
   1. AC1 — `Setup.exe` and `SmartSnippets.exe` have a valid, timestamped PMT Labs LLC signature.
@@ -100,9 +100,9 @@ Process start (installed copy)
               → newer → silent download → state Downloaded(v) → ITray.Notify("Update ready") + Settings button
 User "Restart to update"  OR  ExitAsync with Downloaded pending
   → idle predicate (popup closed, editor clean, no insertion)?
-      ├─ yes → ApplyUpdatesAndRestart / ApplyUpdatesAndExit → Update.exe swaps current\ → new exe (--background if it was)
+      ├─ yes → ApplyUpdatesAndRestart / ApplyUpdatesAndExit → Update.exe swaps current\ → new exe (restarted only after "Restart to update")
       └─ no  → keep Downloaded, retry on next safe moment, user can still pick later
-Parallel paths checked: other exit routes (tray Exit, popup, main window) all reach UnoAppHost.ExitAsync (:92,:100,:109); admin restart (AdministratorRestart.cs) is a separate relaunch and must not apply updates; the measurement build must not link the updater.
+Parallel paths checked: other exit routes (tray Exit, popup, main window) all reach UnoAppHost.ExitAsync (:92,:100,:109); admin restart (AdministratorRestart.cs) is a separate relaunch and must not apply updates; the measurement build must not run the updater or its startup hook (the package is still linked).
 ```
 
 ### 4.5 Surface list
@@ -128,7 +128,7 @@ Parallel paths checked: other exit routes (tray Exit, popup, main window) all re
 6. **Memory** — periodic checks must not hold objects between runs (AC10 measures it).
 7. **Rollback** — the old signed zip asset remains; uninstalling removes only the installed app and its Run value.
 8. **Re-release hazard** — deleting and re-creating the `v0.1.0` tag invalidates any copy of the earlier zip (hash and commit change). Accepted by the user because nobody has installed it. The destructive steps are Task 11 and need a fresh go-ahead.
-9. **Signing budget** — signing is metered; only two files per release are signed, and test builds use `-NoSign`.
+9. **Signing budget** — signing is metered; about five files per release are signed (the app, `e_sqlite3.dll`, `Setup.exe` and the installer's helper executables), and test builds use `-NoSign`.
 
 ## 6. Tasks
 
@@ -142,7 +142,7 @@ Parallel paths checked: other exit routes (tray Exit, popup, main window) all re
 7. **`scripts/release-signed.ps1`.** Build and gate; take output from the build folder; sign `SmartSnippets.exe` with the rephlo-desktop signing inputs (read from the signing folder, values never printed); `vpk pack` with Trusted Signing for `Setup.exe`; build the zip and `.sha256` (written next to the zip, not the working directory); `-NoSign` for test builds; `-Local <folder>` to produce a package for the update test without publishing. Verify: dry run with `-NoSign -Local`, then a signed run; `Get-AuthenticodeSignature` is `Valid` for both files (AC1, AC11, also with `publish/` locked).
 8. **End-to-end update test (local).** Build `0.1.0` and a throwaway `0.1.1` into local folders, install 0.1.0, point the updater at the folder, and watch it download and apply (AC4, AC5, AC9). Run in a screen slot from pc-manager on the bottom-left monitor, in an isolated profile, leaving no processes behind. The user's real `%LOCALAPPDATA%\SmartSnippets` is not touched.
 9. **CI.** `release.yml` stays as the green-main test gate but no longer creates the release (the signed release is published by the local script); fix or isolate the timing-budget step that failed on 2026-12-10. Verify: a CI run on the PR branch's merge to develop.
-10. **Docs.** Install guide, README, release runbook (drop the "unsigned" and SmartScreen text, add installer and update behaviour and the network disclosure), release notes rewritten for 0.1.0 (written with the natural-writing skill). Verify: AC12 grep for "unsigned".
+10. **Docs.** Install guide, README (drop the "unsigned" and SmartScreen text, add installer and update behaviour and the network disclosure), release notes rewritten for 0.1.0 (written with the natural-writing skill). Verify: AC12 grep for "unsigned".
 11. **Re-release 0.1.0** (needs a fresh go-ahead before the destructive steps). PR to develop, develop to main with green CI; delete the GitHub release and the `v0.1.0` tag locally and on the remote; re-tag `v0.1.0` on the new main commit; run `scripts/release-signed.ps1` to publish installer, zip, hash and notes. Verify: downloaded `Setup.exe` and zip hashes match, signatures valid, a clean-profile install works.
 12. **Wiring audit.** Grep every route that reaches exit (`ExitAsync` callers), startup registration reads and `HttpClient` use; confirm each is covered by a test or the manual run in Task 8; confirm the measurement build excludes the updater.
 

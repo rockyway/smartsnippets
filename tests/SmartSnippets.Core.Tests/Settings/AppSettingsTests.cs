@@ -199,6 +199,7 @@ public sealed class AppSettingsTests
         Assert.False(AppSettings.Load(store).UpdateCheckEnabled);
 
         new AppSettings { UpdateCheckEnabled = true }.SaveShell(store);
+        Assert.Equal("true", store.Values[SettingsKeys.UpdateCheckEnabled]);
         Assert.True(AppSettings.Load(store).UpdateCheckEnabled);
     }
 

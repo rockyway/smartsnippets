@@ -28,12 +28,10 @@ jobs:
           $null = $tag -cmatch '^v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$'
           $version = $tag.Substring(1)
           $fileVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).${{ github.run_number }}"
-          $prerelease = [bool]$Matches[4]
           git merge-base --is-ancestor $env:GITHUB_SHA origin/main
           if ($LASTEXITCODE -ne 0) { throw 'Tag must point at main' }
           "version=$version" >> $env:GITHUB_OUTPUT
           "fileversion=$fileVersion" >> $env:GITHUB_OUTPUT
-          "prerelease=$($prerelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json

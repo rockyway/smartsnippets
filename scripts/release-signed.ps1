@@ -11,7 +11,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
+    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')][string]$Version,
     [int]$BuildNumber = 1,
     [string]$NotesFile,
     [string]$SigningDir = 'D:\sources\work\rephlo\rephlo-desktop\signing',
@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $PackId = 'PMTLabs.SmartSnippets'
 $repository = Split-Path -Parent $PSScriptRoot
-$out = if ($OutputDirectory) { [IO.Path]::GetFullPath($OutputDirectory) } else { Join-Path $repository "release-out/$Version" }
+$out = if ($OutputDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory) } else { Join-Path $repository "release-out/$Version" }
 $tag = "v$Version"
 
 function Step([string]$text) { Write-Host "`n=== $text ===" -ForegroundColor Yellow }
@@ -37,15 +37,28 @@ function Assert-Signed([string]$path) {
 
 if (!$IsWindows) { Fail 'Windows required' }
 if ($Publish -and $NoSign) { Fail '-Publish cannot be combined with -NoSign' }
+if ($NotesFile -and !(Test-Path -LiteralPath $NotesFile)) { Fail "Notes file not found: $NotesFile" }
 if ($Publish) {
-    if (!$NotesFile -or !(Test-Path -LiteralPath $NotesFile)) { Fail '-Publish needs -NotesFile' }
+    # Every check that can fail runs before the first signature is spent.
+    if (!$NotesFile) { Fail '-Publish needs -NotesFile' }
     git -C $repository rev-parse --verify --quiet "refs/tags/$tag" | Out-Null
     if ($LASTEXITCODE -ne 0) { Fail "Tag $tag does not exist locally" }
-    $head = (git -C $repository rev-parse HEAD).Trim(); $tagged = (git -C $repository rev-parse "$tag^{commit}").Trim()
+    $head = (git -C $repository rev-parse HEAD).Trim(); if ($LASTEXITCODE -ne 0) { Fail 'git rev-parse HEAD failed' }
+    $tagged = (git -C $repository rev-parse "$tag^{commit}").Trim(); if ($LASTEXITCODE -ne 0) { Fail "Cannot resolve $tag" }
     if ($head -ne $tagged) { Fail "HEAD is not the commit $tag points at" }
-    if ((git -C $repository status --porcelain).Count) { Fail 'Working tree must be clean for a published release' }
-    gh release view $tag 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { Fail "Release $tag already exists; delete it deliberately before re-releasing" }
+    git -C $repository merge-base --is-ancestor $tagged origin/main
+    if ($LASTEXITCODE -ne 0) { Fail "$tag must point at a commit already on origin/main" }
+    $dirty = git -C $repository status --porcelain
+    if ($LASTEXITCODE -ne 0) { Fail 'git status failed' }
+    if ($dirty) { Fail 'Working tree must be clean for a published release' }
+    git -C $repository ls-remote --exit-code --tags origin "refs/tags/$tag" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "Tag $tag has not been pushed to origin" }
+    Push-Location $repository
+    try {
+        $lookup = (gh release view $tag 2>&1 | Out-String)
+        if ($LASTEXITCODE -eq 0) { Fail "Release $tag already exists; delete it deliberately before re-releasing" }
+        if ($lookup -notmatch 'release not found') { Fail "Release lookup failed: $lookup" }
+    } finally { Pop-Location }
 }
 if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
@@ -71,32 +84,40 @@ $metadata = Join-Path $SigningDir 'metadata.json'
 if (!$NoSign) {
     Step 'Sign SmartSnippets.exe (Azure Trusted Signing)'
     $envFile = Join-Path $SigningDir '.env'
-    if (!(Test-Path $envFile) -or !(Test-Path $metadata)) { Fail "Signing inputs missing in $SigningDir" }
-    foreach ($line in Get-Content $envFile) {
-        if ($line -match '^\s*(AZURE_[A-Z_]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2].Trim().Trim('"') }
+    if (!(Test-Path -LiteralPath $envFile) -or !(Test-Path -LiteralPath $metadata)) { Fail "Signing inputs missing in $SigningDir" }
+    # Start from a clean slate so an ambient variable cannot stand in for a missing entry in the .env file.
+    foreach ($name in 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_TENANT_ID') { Remove-Item "env:$name" -ErrorAction SilentlyContinue }
+    foreach ($line in Get-Content -LiteralPath $envFile) {
+        if ($line -match '^\s*(AZURE_[A-Z_]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2].Trim().Trim('"', "'") }
     }
     foreach ($name in 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_TENANT_ID') { if (!(Get-Item "env:$name" -ErrorAction SilentlyContinue)) { Fail "$name missing from the signing .env" } }
     $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
     if (!$signtool) { Fail 'signtool.exe not found (Windows SDK)' }
-    $vpkVersion = (Get-Content (Join-Path $repository 'dotnet-tools.json') -Raw | ConvertFrom-Json).tools.vpk.version
+    $env:DOTNET_ROLL_FORWARD = 'LatestMajor'
+    Push-Location $repository
+    try { dotnet tool restore | Out-Null; if ($LASTEXITCODE -ne 0) { Fail 'dotnet tool restore failed' } } finally { Pop-Location }
+    $vpkVersion = (Get-Content -LiteralPath (Join-Path $repository 'dotnet-tools.json') -Raw | ConvertFrom-Json).tools.vpk.version
     $dlib = Join-Path $env:USERPROFILE ".nuget/packages/vpk/$vpkVersion/vendor/signing/Azure.CodeSigning.Dlib.dll"
-    if (!(Test-Path $dlib)) { Fail 'Trusted Signing dlib not found; run dotnet tool restore' }
-    $exe = Join-Path $stage 'SmartSnippets.exe'
-    $signOutput = & $signtool.FullName sign /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib $dlib /dmdf $metadata $exe 2>&1
+    if (!(Test-Path -LiteralPath $dlib)) { Fail 'Trusted Signing dlib not found after dotnet tool restore' }
+    # The app and its SQLite library are not signed by anyone else; vpk signs the installer's own executables below.
+    $toSign = @((Join-Path $stage 'SmartSnippets.exe'), (Join-Path $stage 'e_sqlite3.dll'))
+    $signOutput = & $signtool.FullName sign /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib $dlib /dmdf $metadata @toSign 2>&1
     if ($LASTEXITCODE -ne 0) { $signOutput | Select-Object -Last 6 | ForEach-Object { Write-Host "$_" }; Fail 'Signing failed' }
-    Assert-Signed $exe
-    Write-Host 'SmartSnippets.exe signed and verified'
+    foreach ($file in $toSign) { Assert-Signed $file }
+    Write-Host 'SmartSnippets.exe and e_sqlite3.dll signed and verified'
 }
 
 Step 'Portable zip'
 $zipName = "SmartSnippets-win-x64-$Version.zip"
 $zip = Join-Path $out $zipName
-Compress-Archive -Path (Join-Path $out 'stage/SmartSnippets') -DestinationPath $zip
+Compress-Archive -LiteralPath (Join-Path $out 'stage/SmartSnippets') -DestinationPath $zip
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($zip)
 try {
     $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
-    if (($entries | Where-Object { -not $_.StartsWith('SmartSnippets/') }).Count -or 'SmartSnippets/SmartSnippets.exe' -notin $entries -or 'SmartSnippets/Assets/TitleIcon.png' -notin $entries -or 'SmartSnippets/e_sqlite3.dll' -notin $entries) { Fail 'Invalid zip layout' }
+    if (($entries | Where-Object { -not $_.StartsWith('SmartSnippets/') }).Count -or 'SmartSnippets/SmartSnippets.exe' -notin $entries -or 'SmartSnippets/Assets/TitleIcon.png' -notin $entries -or 'SmartSnippets/e_sqlite3.dll' -notin $entries `
+        -or 'SmartSnippets/SmartSnippets.App.exe' -in $entries -or 'SmartSnippets/SmartSnippets.App.dll' -in $entries -or 'SmartSnippets/SmartSnippets.dll' -in $entries `
+        -or ($entries | Where-Object { $_ -like '*.pdb' -or $_ -eq 'SmartSnippets/build-checks.json' })) { Fail 'Invalid zip layout' }
 } finally { $archive.Dispose() }
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$zip.sha256", "$hash  $zipName`n", [Text.UTF8Encoding]::new($false))
@@ -106,26 +127,32 @@ $env:DOTNET_ROLL_FORWARD = 'LatestMajor'
 Push-Location $repository
 try {
     dotnet tool restore | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail 'dotnet tool restore failed' }
     $velopack = Join-Path $out 'velopack'
     $vpkArgs = @('vpk', 'pack', '--packId', $PackId, '--packVersion', $Version, '--packDir', $stage, '--mainExe', 'SmartSnippets.exe',
         '--packTitle', 'Smart Snippets', '--packAuthors', 'PMT Labs', '--icon', (Join-Path $repository 'src/SmartSnippets.Uno/Assets/SmartSnippets.ico'),
         '--outputDir', $velopack, '--channel', 'win', '--shortcuts', 'StartMenuRoot')
-    if ($NotesFile) { $vpkArgs += @('--releaseNotes', (Resolve-Path $NotesFile).Path) }
+    if ($NotesFile) { $vpkArgs += @('--releaseNotes', (Resolve-Path -LiteralPath $NotesFile).Path) }
     if (!$NoSign) { $vpkArgs += @('--azureTrustedSignFile', $metadata) }
     $vpkOutput = & dotnet @vpkArgs 2>&1
     if ($LASTEXITCODE -ne 0) { $vpkOutput | Select-Object -Last 12 | ForEach-Object { Write-Host "$_" }; Fail 'vpk pack failed' }
 } finally { Pop-Location }
-$setup = Get-ChildItem $velopack -Filter '*Setup.exe' | Select-Object -First 1
+$setup = Get-ChildItem -LiteralPath $velopack -Filter '*Setup.exe' | Select-Object -First 1
 if (!$setup) { Fail 'Setup.exe was not produced' }
 if (!$NoSign) { Assert-Signed $setup.FullName; Write-Host 'Setup.exe signed and verified' }
+# Credentials are only needed up to here.
+foreach ($name in 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_TENANT_ID') { Remove-Item "env:$name" -ErrorAction SilentlyContinue }
 # The feed assets are everything except Velopack's own portable zip; the plain zip above replaces it.
-$assets = @(Get-ChildItem $velopack -File | Where-Object { $_.Name -notlike '*Portable.zip' } | ForEach-Object { $_.FullName }) + $zip + "$zip.sha256"
+$assets = @(Get-ChildItem -LiteralPath $velopack -File | Where-Object { $_.Name -notlike '*Portable.zip' } | ForEach-Object { $_.FullName }) + $zip + "$zip.sha256"
 Write-Host "Release files in $out :"
 $assets | ForEach-Object { Write-Host ("  {0}  {1:N1} MB" -f (Split-Path -Leaf $_), ((Get-Item $_).Length / 1MB)) }
 
 if ($Publish) {
     Step "Publish $tag"
-    & gh release create $tag @assets --verify-tag --title "Smart Snippets $Version" --notes-file $NotesFile
+    $ghArgs = @('release', 'create', $tag) + $assets + @('--verify-tag', '--title', "Smart Snippets $Version", '--notes-file', (Resolve-Path -LiteralPath $NotesFile).Path)
+    if ($Version -like '*-*') { $ghArgs += '--prerelease' }
+    Push-Location $repository
+    try { & gh @ghArgs } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { Fail 'gh release create failed' }
     Write-Host "Published $tag"
 } else {

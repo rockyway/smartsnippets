@@ -86,7 +86,8 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             Settings = AppSettings.Load(SettingsStore);
             if (boundary.CreateUpdateEngine() is { } updateEngine)
                 _updates = new UpdateCoordinator(updateEngine, Settings.UpdateCheckEnabled, boundary.UpdateDelay,
-                    ex => AppLog.Error("update_check_failed", ex), TimeSpan.FromMinutes(1), TimeSpan.FromHours(6));
+                    ex => AppLog.Error("update_check_failed", ex), TimeSpan.FromMinutes(1), TimeSpan.FromHours(6),
+                    action => boundary.Dispatcher.Post(() => { if (!_disposed) action(); }));
             _updates.StateChanged += OnUpdateStateChanged;
 #if SMARTSNIPPETS_MEASURE
             SeedMeasurementProfile();
@@ -307,7 +308,12 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             if (commit is not null && !commit()) { CancelExit(); return; }
             Gate.CloseAdmission();
             _popupHost?.Commit();
-            if (!_adminRestart) _updates.ScheduleApplyOnExit(_restartForUpdate);
+            // A missing or blocked Update.exe must never keep the app from exiting after admission is closed.
+            if (!_adminRestart)
+            {
+                try { _updates.ScheduleApplyOnExit(_restartForUpdate); }
+                catch (Exception ex) { AppLog.Error("update_apply_failed", ex); }
+            }
             ReleaseResources();
             boundary.Exit();
         }
@@ -321,6 +327,7 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
     {
         if (ExitSuperseded) return;
         _exiting = false;
+        _restartForUpdate = false;
         Gate.ResumeAdmission();
         if (ExitSuperseded) return;
         _main?.SetInteractionEnabled(true);

@@ -17,7 +17,8 @@ public sealed class UpdateFlowTests
         public int Checks;
         public List<bool> Applied { get; } = [];
         public Task<string?> CheckAndDownloadAsync(CancellationToken cancellationToken) { Checks++; return Task.FromResult(Version); }
-        public void ScheduleApplyOnExit(bool restart) => Applied.Add(restart);
+        public bool ThrowOnApply;
+        public void ScheduleApplyOnExit(bool restart) { if (ThrowOnApply) throw new FileNotFoundException("Update.exe"); Applied.Add(restart); }
     }
 
     private static async Task<(HostFixture f, Engine engine)> StartWithDownloadedUpdate(Action<HostFixture>? arrange = null)
@@ -26,6 +27,7 @@ public sealed class UpdateFlowTests
         arrange?.Invoke(f);
         await f.Start();
         f.Boundary.TickUpdates(); // first check fires, the fake engine reports 0.1.1
+        f.Boundary.Drain();       // state changes reach the UI thread through the dispatcher
         return (f, engine);
     }
 
@@ -35,10 +37,14 @@ public sealed class UpdateFlowTests
         var (f, engine) = await StartWithDownloadedUpdate();
         using var _ = f;
         Assert.Equal(1, engine.Checks);
-        Assert.Equal("0.1.1", f.Host.SettingsPage.UpdateStatusText.Split(' ')[1]);
+        Assert.Contains("0.1.1", f.Host.SettingsPage.UpdateStatusText);
+        var notice = Assert.Single(f.Boundary.Notices, n => n.Title == "Update ready");
+        Assert.Contains("0.1.1", notice.Message);
         Assert.True(f.Host.SettingsPage.CanRestartToUpdate);
         f.Boundary.TickUpdates(); // a downloaded update stops further checks
+        f.Boundary.Drain();
         Assert.Equal(1, engine.Checks);
+        Assert.Single(f.Boundary.Notices, n => n.Title == "Update ready"); // still announced once
         Assert.Empty(engine.Applied);
         await f.Host.ExitAsync();
         Assert.Equal([false], engine.Applied); Assert.Equal(1, f.Boundary.Exits);
@@ -80,6 +86,28 @@ public sealed class UpdateFlowTests
     });
 
     [Fact]
+    public Task CancelledAdministratorRestart_DoesNotBlockALaterNormalExitFromApplyingTheUpdate() => HostThread.RunAsync(async () =>
+    {
+        var native = new ActionAuditNative(); var elevation = new Elevation { Outcome = ElevationOutcome.Cancelled };
+        var (f, engine) = await StartWithDownloadedUpdate(x => x.Boundary.DesktopFactory = (_, _) => new Desktop(native, elevation));
+        using var _ = f;
+        await f.Host.RestartAsAdministratorAsync();
+        Assert.Empty(engine.Applied); Assert.Equal(0, f.Boundary.Exits);
+        await f.Host.ExitAsync();
+        Assert.Equal([false], engine.Applied);
+    });
+
+    [Fact]
+    public Task InstallerThatCannotBeLaunched_DoesNotKeepTheAppFromExiting() => HostThread.RunAsync(async () =>
+    {
+        var (f, engine) = await StartWithDownloadedUpdate();
+        using var _ = f;
+        engine.ThrowOnApply = true;
+        await f.Host.ExitAsync();
+        Assert.Equal(1, f.Boundary.Exits);
+    });
+
+    [Fact]
     public Task TurningTheToggleOffStopsChecks_AndPersists() => HostThread.RunAsync(async () =>
     {
         using var f = new HostFixture(); var engine = new Engine { Version = null }; f.Boundary.UpdateEngine = engine;
@@ -88,6 +116,9 @@ public sealed class UpdateFlowTests
         f.Boundary.TickUpdates();
         Assert.Equal(0, engine.Checks);
         Assert.False(SmartSnippets.Core.Settings.AppSettings.Load(f.Host.SettingsStore).UpdateCheckEnabled);
+        f.Host.SettingsPage.UpdateCheckEnabled = true;
+        f.Boundary.TickUpdates();
+        Assert.Equal(1, engine.Checks);
     });
 
     [Fact]
@@ -108,18 +139,52 @@ public sealed class UpdateFlowTests
         Assert.False(f.Host.SettingsPage.UpdatesSupported);
     });
 
-    [Fact]
-    public void VelopackEngine_ReportsNotInstalledForANonInstalledCopy()
+    private sealed class NotInstalledManager(Velopack.Locators.IVelopackLocator locator)
+        : Velopack.UpdateManager(Path.GetTempPath(), null, locator)
     {
-        var engine = new VelopackUpdateEngine(() => new Velopack.UpdateManager(Path.GetTempPath()));
-        Assert.False(engine.IsInstalled);
-        engine.ScheduleApplyOnExit(false); // nothing pending: must be a no-op, not a throw
+        public override bool IsInstalled => false;
+    }
+
+    private static Velopack.Locators.IVelopackLocator Locator() =>
+        new Velopack.Locators.TestVelopackLocator("PMTLabs.SmartSnippets", "0.1.0", Path.GetTempPath());
+
+    [Fact]
+    public void VelopackEngine_ReadsInstalledStateFromTheManager()
+    {
+        Assert.True(new VelopackUpdateEngine(() => new Velopack.UpdateManager(Path.GetTempPath(), null, Locator())).IsInstalled);
+        Assert.False(new VelopackUpdateEngine(() => new NotInstalledManager(Locator())).IsInstalled);
+        Assert.False(new VelopackUpdateEngine(() => throw new InvalidOperationException("no locator")).IsInstalled);
+    }
+
+    [Fact]
+    public void VelopackEngine_ApplyWithNothingDownloadedDoesNothing()
+    {
+        var created = 0;
+        var engine = new VelopackUpdateEngine(() => { created++; return new Velopack.UpdateManager(Path.GetTempPath(), null, Locator()); });
+        engine.ScheduleApplyOnExit(true);
+        Assert.Equal(0, created);
+    }
+
+    [Fact]
+    public void UninstallHook_RemovesTheStartupEntryOnlyWhenItPointsAtThisExecutable()
+    {
+        var exe = Path.Combine(Path.GetTempPath(), "PMTLabs.SmartSnippets", "current", "SmartSnippets.exe");
+        var stored = new Dictionary<string, object?>();
+        StartupRegistration Make(string? runningExe) =>
+            new(() => runningExe, name => stored.GetValueOrDefault(name), (name, value) => stored[name] = value, name => stored.Remove(name));
+        stored[StartupRegistration.ValueName] = StartupRegistration.Command(exe);
+        InstallerHooks.RemoveStartupEntry(Make(Path.Combine(Path.GetTempPath(), "Programs", "SmartSnippets", "SmartSnippets.exe"))); // another copy runs the hook
+        Assert.True(stored.ContainsKey(StartupRegistration.ValueName));
+        InstallerHooks.RemoveStartupEntry(Make(exe));
+        Assert.False(stored.ContainsKey(StartupRegistration.ValueName));
+        InstallerHooks.RemoveStartupEntry(Make(exe)); // nothing left: no throw
     }
 
     private sealed class Elevation : IElevation
     {
         public bool IsElevated => false;
-        public ElevationResult RestartAsAdministrator() => new(ElevationOutcome.Started, "synthetic outcome");
+        public ElevationOutcome Outcome = ElevationOutcome.Started;
+        public ElevationResult RestartAsAdministrator() => new(Outcome, "synthetic outcome");
     }
 
     private sealed class Desktop(ActionAuditNative native, IElevation elevation) : IDesktopServices

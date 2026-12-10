@@ -6,6 +6,7 @@
     <PackageReference Include="Velopack" />
     <Compile Include="../../src/SmartSnippets.Uno/Services/WindowsSecretProtector.cs" Link="App/WindowsSecretProtector.cs" />
     <Compile Include="../../src/SmartSnippets.Uno/Services/VelopackUpdateEngine.cs" Link="App/VelopackUpdateEngine.cs" />
+    <Compile Include="../../src/SmartSnippets.Uno/Services/InstallerHooks.cs" Link="App/InstallerHooks.cs" />
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/SmartSnippets.Presentation/SmartSnippets.Presentation.csproj" />
     <!-- Compile the actual composition root. Only external native/window implementations are omitted. -->

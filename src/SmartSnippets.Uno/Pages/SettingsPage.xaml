@@ -162,7 +162,7 @@
 
             <!-- Updates: only for installed copies -->
             <StackPanel Spacing="4" Visibility="{x:Bind ShownIf(ViewModel.UpdatesSupported), Mode=OneWay}">
-                <TextBlock Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" Text="Updates" />
+                <TextBlock Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" Text="Check for updates automatically" />
                 <ToggleSwitch
                     x:Name="UpdateCheckToggle"
                     automation:AutomationProperties.Name="{x:Bind ViewModel.UpdateCheckToggleName}"

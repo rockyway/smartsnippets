@@ -6,15 +6,15 @@ using Velopack.Sources;
 namespace SmartSnippets.Uno.Services;
 
 /// <summary>
-/// Velopack-backed engine. Every call builds a fresh manager and keeps only the pending release, so nothing
-/// (HTTP clients, feed data) stays resident between checks.
+/// Velopack-backed engine. Every call builds a fresh manager and keeps only the pending release, so this class
+/// holds no HTTP client or feed data between checks (Velopack itself keeps its locator and log for the process).
 /// </summary>
 internal sealed class VelopackUpdateEngine : IUpdateEngine
 {
     internal const string Repository = "https://github.com/rockyway/smartsnippets";
 
     private readonly Func<UpdateManager> _create;
-    private VelopackAsset? _pending;
+    private volatile VelopackAsset? _pending;
 
     internal VelopackUpdateEngine(Func<UpdateManager>? create = null) =>
         _create = create ?? (() => new UpdateManager(new GithubSource(Repository, null, false)));
@@ -32,10 +32,18 @@ internal sealed class VelopackUpdateEngine : IUpdateEngine
     {
         var manager = _create();
         var info = await manager.CheckForUpdatesAsync();
-        if (info is null) return null;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (info is null)
+        {
+            _pending = null;
+            return null;
+        }
+
         await manager.DownloadUpdatesAsync(info, null, cancellationToken);
-        _pending = info.TargetFullRelease;
-        return _pending.Version.ToString();
+        cancellationToken.ThrowIfCancellationRequested();
+        var release = info.TargetFullRelease;
+        _pending = release;
+        return release.Version.ToString();
     }
 
     public void ScheduleApplyOnExit(bool restart)
