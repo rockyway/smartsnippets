@@ -23,6 +23,16 @@ internal sealed class HostFixture : IDisposable
 internal sealed class TestBoundary : HostBoundary
 {
     internal Func<AppSettings, Action, Platforms.Windows.IDesktopServices>? DesktopFactory;
+    internal IUpdateEngine? UpdateEngine;
+    internal TaskCompletionSource UpdateTick = new();
+    internal override IUpdateEngine? CreateUpdateEngine() => UpdateEngine;
+    internal override Task UpdateDelay(TimeSpan span, CancellationToken token)
+    {
+        var tick = UpdateTick;
+        token.Register(() => tick.TrySetCanceled(token));
+        return tick.Task;
+    }
+    internal void TickUpdates() { var tick = UpdateTick; UpdateTick = new(); tick.TrySetResult(); }
     internal override Platforms.Windows.IDesktopServices? CreateDesktopServices(UnoAppHost host, AppSettings settings, Action hotkey) => DesktopFactory?.Invoke(settings, hotkey);
     internal TestDialogs Dialogs { get; } = new();
     internal TestFiles Files { get; } = new();

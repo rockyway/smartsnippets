@@ -40,6 +40,8 @@ internal abstract class HostBoundary
     internal abstract IThemeService CreateTheme(AppSettings settings);
     internal abstract IDisposable CreateMessageWindow();
     internal virtual IDisposable? CreateIdleMemoryTrimmer(Func<bool> idle) => null;
+    internal virtual IUpdateEngine? CreateUpdateEngine() => null;
+    internal virtual Task UpdateDelay(TimeSpan span, CancellationToken token) => Task.Delay(span, token);
     internal virtual Platforms.Windows.IDesktopServices? CreateDesktopServices(UnoAppHost host, AppSettings settings, Action hotkey) => null;
     internal abstract IDialogService CreateDialogs(bool popup, ITextSizeService textSize);
     internal abstract ISnippetFileService CreateFiles();

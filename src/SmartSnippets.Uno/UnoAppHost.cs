@@ -41,6 +41,9 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
     private DesktopInsertionCoordinator? _gate;
     internal DesktopInsertionCoordinator Gate => _gate ??= new(() => _previewActive);
     private IElevation? _elevation;
+    private IUpdateService _updates = new UnavailableUpdateService();
+    private string? _notifiedUpdate;
+    private bool _restartForUpdate, _adminRestart;
     internal bool IsElevated => _elevation?.IsElevated == true;
     internal async Task<ElevationResult> RestartAsAdministratorAsync()
     {
@@ -49,9 +52,21 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
         {
             result = _elevation?.RestartAsAdministrator() ?? new(ElevationOutcome.Failed, "Administrator restart is unavailable.");
             if (result.Outcome != ElevationOutcome.Started) _tray?.Notify("Restart as administrator", result.Message);
-            return result.Outcome == ElevationOutcome.Started;
+            // The elevated child is already starting from the current files; an update must not swap them underneath it.
+            _adminRestart = result.Outcome == ElevationOutcome.Started;
+            return _adminRestart;
         });
         return result;
+    }
+
+    /// <summary>Settings "Restart to update": exits through the normal guarded path, then the installer swaps files and relaunches.</summary>
+    internal Task RestartToUpdateAsync() => ExitAsync(() => { _restartForUpdate = true; return true; });
+
+    private void OnUpdateStateChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || _updates.State != UpdateState.Downloaded || _updates.PendingVersion is not { } version || version == _notifiedUpdate) return;
+        _notifiedUpdate = version;
+        _tray?.Notify("Update ready", $"Smart Snippets {version} will install when you restart. Open Settings to restart now.");
     }
 
     internal async Task StartAsync(bool background, LaunchOptions options)
@@ -69,6 +84,10 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             store.Load(); Store = store;
             SettingsStore = new SettingsRepository(factory);
             Settings = AppSettings.Load(SettingsStore);
+            if (boundary.CreateUpdateEngine() is { } updateEngine)
+                _updates = new UpdateCoordinator(updateEngine, Settings.UpdateCheckEnabled, boundary.UpdateDelay,
+                    ex => AppLog.Error("update_check_failed", ex), TimeSpan.FromMinutes(1), TimeSpan.FromHours(6));
+            _updates.StateChanged += OnUpdateStateChanged;
 #if SMARTSNIPPETS_MEASURE
             SeedMeasurementProfile();
 #endif
@@ -97,7 +116,7 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             Folders = new FoldersPageViewModel(Store, Dialogs);
             SettingsPage = new SettingsViewModel(Settings, SettingsStore, _theme, TextSize,
                 _desktop?.Startup ?? new UnavailableStartupRegistration(), _desktop?.Hotkeys ?? new UnavailableHotkeyManager(Settings.Hotkey), elevation,
-                () => boundary.Dispatcher.Post(() => _ = ExitAsync()), () => ShowPreview());
+                () => boundary.Dispatcher.Post(() => _ = ExitAsync()), () => ShowPreview(), _updates, RestartToUpdateAsync);
             Gate.AvailabilityChanged += RefreshClipboardAvailability;
             Popup.PropertyChanged += OnPopupPropertyChanged;
             RefreshClipboardAvailability();
@@ -117,6 +136,7 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             await ApplyLaunchOptionsAsync(options, !background);
             if (ExitSuperseded) return;
             _idleMemoryTrimmer = boundary.CreateIdleMemoryTrimmer(() => CanTrimIdleMemory);
+            _updates.Start();
             AppLog.Info("candidate_started");
         }
         catch (Exception ex)
@@ -287,6 +307,7 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             if (commit is not null && !commit()) { CancelExit(); return; }
             Gate.CloseAdmission();
             _popupHost?.Commit();
+            if (!_adminRestart) _updates.ScheduleApplyOnExit(_restartForUpdate);
             ReleaseResources();
             boundary.Exit();
         }
@@ -430,6 +451,8 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
         _popupHost?.Commit();
         if (_main is not null) _main.HiddenByClose -= OnHiddenByClose;
         ReleaseResource("idle_memory", () => _idleMemoryTrimmer?.Dispose()); _idleMemoryTrimmer = null;
+        _updates.StateChanged -= OnUpdateStateChanged;
+        ReleaseResource("updates", () => (_updates as IDisposable)?.Dispose());
         ReleaseResource("tray", () => _tray?.Dispose()); ReleaseResource("popup_vm", () => Popup?.Dispose());
         ReleaseResource("popup_window", () => _popup?.Dispose()); _popup = null;
         ReleaseResource("snippets", () => Snippets?.Dispose()); ReleaseResource("folders", () => Folders?.Dispose());

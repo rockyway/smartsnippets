@@ -23,6 +23,15 @@ internal sealed class WindowsHostBoundary : HostBoundary
     internal MainWindow? MainWindow => _main;
     internal PopupWindow? PopupWindow => _popup;
     internal override IUiDispatcher Dispatcher { get; } = new UiDispatcher(DispatcherQueue.GetForCurrentThread());
+    internal override IUpdateEngine? CreateUpdateEngine()
+    {
+#if SMARTSNIPPETS_MEASURE
+        // Measurement builds must not touch the network or the installer.
+        return null;
+#else
+        return new VelopackUpdateEngine();
+#endif
+    }
     internal override IDisposable? CreateIdleMemoryTrimmer(Func<bool> idle)
     {
 #if SMARTSNIPPETS_MEASURE

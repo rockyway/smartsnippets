@@ -1,13 +1,22 @@
 # Install and release Smart Snippets
 
-## Install or upgrade
+## Install
 
-1. For upgrades, right-click the tray icon and select **Exit**. Confirm `Get-Process SmartSnippets.App,SmartSnippets,SmartSnippets.UnoCandidate -ErrorAction SilentlyContinue` prints nothing. The old and new executables must not run together.
-2. Back up `%LOCALAPPDATA%\SmartSnippets` with all versions closed. Download the zip and its `.sha256` asset. Compare `(Get-FileHash .\SmartSnippets-win-x64-<version>.zip -Algorithm SHA256).Hash` with the hash in the asset (case-insensitive).
-3. Run `Expand-Archive .\SmartSnippets-win-x64-<version>.zip -DestinationPath "$env:LOCALAPPDATA\Programs" -Force`. In Explorer, select **Extract All…** and change the proposed destination to `%LOCALAPPDATA%\Programs`, then replace the files. The default zip-named destination would add an unwanted level.
-4. Run `%LOCALAPPDATA%\Programs\SmartSnippets\SmartSnippets.exe` once to migrate an existing app-owned Start at login entry. Remove the old `SmartSnippets.App.exe` after exiting it, and recreate shortcuts or taskbar pins that reference it. The executable is unsigned; SmartScreen may show Windows protected your PC. If you trust the downloaded and verified release, select **More info**, then **Run anyway**, or unblock it in Properties.
+**Installer (recommended).** Download `PMTLabs.SmartSnippets-win-Setup.exe` from the latest release and run it. It installs for your account only, so there is no administrator prompt, and it adds a Start menu entry and an Apps & Features entry. The app files live in `%LOCALAPPDATA%\PMTLabs.SmartSnippets\current`. Both `Setup.exe` and `SmartSnippets.exe` are signed by PMT Labs LLC; check the Digital Signatures tab in the file's Properties.
 
-The official app now uses `src/SmartSnippets.Uno` and takes over the legacy identity/profile. Ordinary launch normalizes a recognized existing `SmartSnippets.exe` startup command to its current path, retains the legacy same-directory `SmartSnippets.App.exe` migration, and removes the old `SmartSnippets.UnoCandidate019` Run value. Unknown/malformed registrations are not replaced; check Settings after moving the app. An absent official registration remains disabled. Data, settings and logs are in `%LOCALAPPDATA%\SmartSnippets`, outside the installation. Overwriting can leave files removed by a later release; after exiting, deleting `%LOCALAPPDATA%\Programs\SmartSnippets` before extraction gives a clean installation without deleting data. After display scale changes, the tray may be rescaled until Explorer restarts or the state changes.
+**Portable zip.** Download `SmartSnippets-win-x64-<version>.zip` and its `.sha256` file, compare `(Get-FileHash .\SmartSnippets-win-x64-<version>.zip -Algorithm SHA256).Hash` with the hash in the asset, then run `Expand-Archive .\SmartSnippets-win-x64-<version>.zip -DestinationPath "$env:LOCALAPPDATA\Programs" -Force`. In Explorer, **Extract All** proposes a folder named after the zip; change it to `%LOCALAPPDATA%\Programs` or you get an extra level. A zip copy never updates itself.
+
+Data, settings and logs stay in `%LOCALAPPDATA%\SmartSnippets`, outside either install, and are shared by both. Run one copy at a time. If you move from the zip to the installer, start the installed app once: it points Start at login at the installed copy. Then delete the old zip folder, and the old `SmartSnippets.App.exe` if you still have it, and recreate any shortcuts or taskbar pins.
+
+## Updates
+
+An installed copy looks for a newer release on GitHub shortly after it starts and every six hours after that, and downloads it in the background. It never restarts on its own. A tray notice says the update is ready; **Restart to update** in Settings applies it right away, and otherwise it is applied when you next exit the app. If an editor has unsaved changes, Exit and Restart to update ask whether to save first, as they always did.
+
+Updating needs a request to GitHub, the only network use the app has. The request carries no snippets or personal data. Turn **Check for updates automatically** off in Settings to stop it. A zip copy shows no update controls.
+
+## Uninstall
+
+Installed copy: use Apps & Features, or run `%LOCALAPPDATA%\PMTLabs.SmartSnippets\Update.exe uninstall`. Zip copy: turn off Start at login in Settings, Exit from the tray, and delete the folder. Neither removes `%LOCALAPPDATA%\SmartSnippets`; delete that folder too if you want your data and logs gone.
 
 ## Password snippets
 
@@ -20,14 +29,19 @@ Tick **Password** in the snippet editor to store a snippet's content encrypted w
 - Encryption does not remove plaintext from earlier exports, backups (including the automatic pre-upgrade backup) or old disk data.
 - Multiline passwords can't be edited while masked: untick **Password**, edit, then tick it again before saving. Pasting into the password box replaces the whole password, and multiline paste is refused.
 
-## Uninstall
-
-Turn off Start at login in Settings, Exit from the tray, and delete `%LOCALAPPDATA%\Programs\SmartSnippets`. Optionally delete `%LOCALAPPDATA%\SmartSnippets` to remove all data and logs.
-
 ## Build from source
 
 Run `pwsh -NoProfile -File scripts/publish-uno-aot.ps1` from the repository root on Windows x64. The script selects the Uno-pinned SDK, performs fresh strict Native AOT/SQLite/zero-warning checks and writes the complete app to `publish/`. It never launches the app. See [the root README](../../README.md) for sequential test commands and prerequisites.
 
 ## Maintainers
 
-Only tag a green main commit after explicit approval. Publish an rc first (`v1.0.0-rc.1`), complete acceptance using the downloaded artifact, then publish a second rc if needed for the [version-aware upgrade test](003-release-upgrade-runbook.md). After user sign-off and explicit approval, tag the same accepted commit `v1.0.0`; repeat the version-aware upgrade test from accepted rc to final. Tags start the release workflow and create GitHub Releases. Keep prereleases for history unless the user decides otherwise. Restrict `v*` tag creation with a repository ruleset.
+Releases are built and signed on the maintainer's PC so the Azure Trusted Signing credentials never reach GitHub. Only tag a green main commit after explicit approval. A `v*` tag push runs the **Release gate** workflow (tests, strict AOT publish, version stamp); it publishes nothing.
+
+1. Tag the commit and push the tag: `git tag -a v<version> -m "Smart Snippets <version>"`, then `git push origin v<version>`.
+2. Write the release notes to a Markdown file.
+3. From the repository root, check the build without signing or publishing: `pwsh -NoProfile -File scripts/release-signed.ps1 -Version <version> -NoSign -NotesFile <notes.md>`. Output goes to `release-out/<version>`.
+4. Build, sign and publish: `pwsh -NoProfile -File scripts/release-signed.ps1 -Version <version> -NotesFile <notes.md> -Publish`. The script refuses to publish unless HEAD is the tagged commit, the tree is clean and the release does not exist yet.
+
+The script signs `SmartSnippets.exe` and `Setup.exe` (the runtime DLLs come signed by their vendors), writes the signed zip and its `.sha256`, packs the Velopack installer and update feed with the `vpk` version pinned in `dotnet-tools.json`, and uploads everything with `gh`. It reads the signing inputs from `-SigningDir` (default: the `signing` folder of the rephlo-desktop checkout) and never prints them. It builds from the output folder of the validated AOT build, so a running copy of `publish/SmartSnippets.exe` does not block it.
+
+Keep prereleases for history unless the user decides otherwise. See the [upgrade runbook](003-release-upgrade-runbook.md) for the version-aware upgrade test. To re-release a version that nobody has installed, delete the GitHub release and the tag (local and remote) first, then repeat the steps.

@@ -160,6 +160,29 @@
                 Text="Start Smart Snippets in the background when you sign in."
                 TextWrapping="Wrap" />
 
+            <!-- Updates: only for installed copies -->
+            <StackPanel Spacing="4" Visibility="{x:Bind ShownIf(ViewModel.UpdatesSupported), Mode=OneWay}">
+                <TextBlock Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" Text="Updates" />
+                <ToggleSwitch
+                    x:Name="UpdateCheckToggle"
+                    automation:AutomationProperties.Name="{x:Bind ViewModel.UpdateCheckToggleName}"
+                    IsOn="{x:Bind ViewModel.UpdateCheckEnabled, Mode=OneWay}"
+                    Toggled="OnUpdateCheckToggled" />
+                <TextBlock
+                    Opacity="0.7"
+                    Text="{x:Bind ViewModel.UpdateStatusText, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <Button
+                    automation:AutomationProperties.Name="{x:Bind ViewModel.UpdateRestartButtonText}"
+                    Command="{x:Bind ViewModel.RestartToUpdateCommand}"
+                    Content="{x:Bind ViewModel.UpdateRestartButtonText}"
+                    IsEnabled="{x:Bind ViewModel.CanRestartToUpdate, Mode=OneWay}" />
+                <TextBlock
+                    Opacity="0.7"
+                    Text="{x:Bind ViewModel.UpdateCheckHint}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
             <!-- Advanced -->
             <TextBlock Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" Text="Advanced" />
             <Button

@@ -72,6 +72,7 @@ internal NumberBox CustomSizeBox { get; } = new();
 internal RadioButtons ThemeRadios { get; } = new();
 internal RadioButtons ColorPaletteRadios { get; } = new();
 internal ToggleSwitch StartupToggle { get; } = new();
+internal ToggleSwitch UpdateCheckToggle { get; } = new();
 internal Button PreviewGlobalDialogButton { get; } = new();
 private void InitializeComponent() { }
 } }

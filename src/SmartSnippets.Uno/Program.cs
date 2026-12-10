@@ -26,6 +26,7 @@ public static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        Velopack.VelopackApp.Build().Run();
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
         StartInBackground = args.Contains("--background", StringComparer.OrdinalIgnoreCase);
