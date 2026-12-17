@@ -30,6 +30,20 @@ public readonly record struct HotkeyGesture(uint Modifiers, uint Key)
         return gesture.IsValid;
     }
 
+    /// <summary>Ctrl+A/C/V/X/Z. A global hotkey would steal editing keys, and Ctrl+V would re-trigger on every paste.</summary>
+    public bool IsReservedForEditing => Modifiers == ModControl && Key is 'A' or 'C' or 'V' or 'X' or 'Z';
+
+    /// <summary>Stable storage and export form.</summary>
+    public long Encode() => ((long)Modifiers << 16) | Key;
+
+    public static bool TryDecode(long value, out HotkeyGesture gesture)
+    {
+        gesture = default;
+        if (value <= 0 || (value >> 16) > AllModifiers) return false;
+        gesture = new HotkeyGesture((uint)(value >> 16), (uint)(value & 0xFFFF));
+        return gesture.IsValid && !gesture.IsReservedForEditing;
+    }
+
     public static bool IsModifierKey(uint key) =>
         key is >= 0x10 and <= 0x12
         or >= 0xA0 and <= 0xA5

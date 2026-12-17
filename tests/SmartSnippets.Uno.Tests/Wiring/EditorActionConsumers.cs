@@ -153,6 +153,17 @@ public sealed partial class SnippetEditor
                 OnFolderNameInput(new TextBox { Text = "folder", FocusState = FocusState.Keyboard }, new()); Assert.Equal("folder", vm.NewFolderName); break;
             case "OnCustomLabelInput":
                 vm.IsLabelCustom = false; OnCustomLabelInput(new ToggleSwitch { IsOn = true, FocusState = FocusState.Keyboard }, new()); Assert.True(vm.IsLabelCustom); break;
+            case "OnShortcutCaptured":
+                OnShortcutCaptured(this, new(3, '1'));
+                Assert.Equal("Ctrl+Alt+1", vm.ShortcutDisplay); Assert.True(vm.IsDirty); break;
+            case "OnShortcutCleared": case "OnShortcutClear":
+                vm.SetShortcut(new(3, '1'));
+                if (action == "OnShortcutClear") OnShortcutClear(this, new()); else OnShortcutCleared(this, EventArgs.Empty);
+                Assert.Null(vm.Shortcut); break;
+            case "OnShortcutGotFocus": case "OnShortcutLostFocus":
+                // No desktop services here, so recording has nothing to divert and must not edit the draft.
+                if (action == "OnShortcutGotFocus") OnShortcutGotFocus(this, new()); else OnShortcutLostFocus(this, new());
+                Assert.Null(vm.Shortcut); break;
             case "OnFolderSelectionChanged":
                 f.Host.Store.CreateFolder("folder");
                 var folder = vm.FolderChoices.Single(c => c.Id is not null);

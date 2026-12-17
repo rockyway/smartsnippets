@@ -61,7 +61,7 @@ public sealed class SnippetStore : ISnippetStore
         AssertOwnerThread();
         var plan = ImportPlanner.Plan(batch, _snippets, _folders);
         if (plan.Snippets.Count == 0 && plan.NewFolderNames.Count == 0)
-            return new([], 0, plan.SkippedDuplicates, plan.Rejected);
+            return new([], 0, plan.SkippedDuplicates, plan.Rejected, plan.ShortcutsDropped);
         var now = Stored(_time.GetUtcNow());
         var (newFolders, newSnippets) = Write("import_snippets", (c, tx) =>
         {
@@ -74,20 +74,20 @@ public sealed class SnippetStore : ISnippetStore
                 var stats = snippet.Stats ?? new ImportStats(now, now, null, 0);
                 return new ImportedSnippetRow(snippet.Text, snippet.Label, snippet.IsLabelCustom,
                     snippet.FolderKey is { } key ? ids[key] : null, snippet.Tags,
-                    stats.CreatedAt, stats.UpdatedAt, stats.LastUsedAt, stats.UsageCount);
+                    stats.CreatedAt, stats.UpdatedAt, stats.LastUsedAt, stats.UsageCount, snippet.Shortcut);
             })]);
             return (folders, snippets);
         });
         Publish([.. _folders, .. newFolders], [.. _snippets, .. newSnippets]);
         var newIds = newSnippets.Select(s => s.Id).ToArray();
         Raise(StoreChangeKind.Imported, null, newIds);
-        return new(newIds, newFolders.Count, plan.SkippedDuplicates, plan.Rejected);
+        return new(newIds, newFolders.Count, plan.SkippedDuplicates, plan.Rejected, plan.ShortcutsDropped);
     }
 
     public StoreResult<Snippet> CreateSnippet(SnippetDraft draft)
     {
         AssertOwnerThread();
-        var prepared = Prepare(draft);
+        var prepared = Prepare(draft, null);
         if (prepared.Error is { } error)
         {
             return StoreResult<Snippet>.Fail(error);
@@ -96,7 +96,7 @@ public sealed class SnippetStore : ISnippetStore
         var (label, isCustom, tags, _) = prepared;
         var now = _time.GetUtcNow();
         var created = Write("create_snippet", (c, tx) =>
-            _snippetRepository.Insert(c, tx, draft.Text, label, isCustom, draft.FolderId, tags, now, draft.IsPassword));
+            _snippetRepository.Insert(c, tx, draft.Text, label, isCustom, draft.FolderId, tags, now, draft.IsPassword, draft.Shortcut));
 
         Publish(_folders, [.. _snippets, created]);
         Raise(StoreChangeKind.SnippetCreated, created.Id, [created.Id]);
@@ -112,7 +112,7 @@ public sealed class SnippetStore : ISnippetStore
             return StoreResult<Snippet>.Fail(ValidationError.SnippetNotFound);
         }
 
-        var prepared = Prepare(draft);
+        var prepared = Prepare(draft, id);
         if (prepared.Error is { } error)
         {
             return StoreResult<Snippet>.Fail(error);
@@ -121,7 +121,7 @@ public sealed class SnippetStore : ISnippetStore
         var (label, isCustom, tags, _) = prepared;
         var now = Stored(_time.GetUtcNow());
         var found = Write("update_snippet", (c, tx) =>
-            _snippetRepository.Update(c, tx, id, draft.Text, label, isCustom, draft.FolderId, tags, now, draft.IsPassword));
+            _snippetRepository.Update(c, tx, id, draft.Text, label, isCustom, draft.FolderId, tags, now, draft.IsPassword, draft.Shortcut));
         if (!found)
         {
             return StoreResult<Snippet>.Fail(ValidationError.SnippetNotFound);
@@ -133,6 +133,7 @@ public sealed class SnippetStore : ISnippetStore
             Label = label,
             IsLabelCustom = isCustom,
             IsPassword = draft.IsPassword,
+            Shortcut = draft.Shortcut,
             FolderId = draft.FolderId,
             Tags = tags,
             UpdatedAt = now,
@@ -343,7 +344,7 @@ public sealed class SnippetStore : ISnippetStore
         return result;
     });
 
-    private (string Label, bool IsCustom, IReadOnlyList<string> Tags, ValidationError? Error) Prepare(SnippetDraft draft)
+    private (string Label, bool IsCustom, IReadOnlyList<string> Tags, ValidationError? Error) Prepare(SnippetDraft draft, long? id)
     {
         if (draft.IsPassword && (!draft.IsLabelCustom || string.IsNullOrWhiteSpace(draft.Label)))
             return (draft.Label, true, [], ValidationError.LabelRequired);
@@ -359,6 +360,14 @@ public sealed class SnippetStore : ISnippetStore
         if (draft.FolderId is { } folderId && _folders.All(f => f.Id != folderId))
         {
             return (label, isCustom, tags, ValidationError.FolderNotFound);
+        }
+
+        if (draft.Shortcut is { } shortcut)
+        {
+            if (!shortcut.IsValid || shortcut.IsReservedForEditing)
+                return (label, isCustom, tags, ValidationError.ShortcutInvalid);
+            if (_snippets.Any(s => s.Id != id && s.Shortcut == shortcut))
+                return (label, isCustom, tags, ValidationError.ShortcutDuplicate);
         }
 
         return (label, isCustom, tags, null);

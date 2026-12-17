@@ -10,7 +10,8 @@ namespace SmartSnippets.Uno.Services;
 internal sealed class WindowsDesktopServices : IDesktopServices
 {
     private readonly HotkeyService _registration;
-    private readonly Action<long> _pressed;
+    private readonly Action<int, long> _pressed;
+    public SnippetShortcutService? Shortcuts { get; }
     public IDailyOperations Operations { get; }
     public IHotkeyManager Hotkeys { get; }
 #if SMARTSNIPPETS_MEASURE
@@ -31,15 +32,28 @@ internal sealed class WindowsDesktopServices : IDesktopServices
 #endif
         Operations = new DesktopOperations(message.Handle, popup);
         _registration = new HotkeyService(message);
-        _pressed = _ => hotkey();
-        _registration.HotkeyPressed += _pressed;
         var manager = new HotkeyManager(_registration);
         Hotkeys = manager;
+        var shortcuts = new SnippetShortcutService(
+            (id, gesture) => _registration.Register(id, gesture.Modifiers | HotkeyGesture.ModNoRepeat, gesture.Key).Success,
+            _registration.Unregister, () => manager.Status.Gesture, OwnsForeground);
+        Shortcuts = shortcuts;
+        manager.UsedBySnippet = gesture => shortcuts.OwnedBy(gesture);
+        // Ids 1 and 2 belong to the popup hotkey; everything else is a snippet.
+        _pressed = (id, _) =>
+        {
+            if (id > 2) shortcuts.OnHotkey(id);
+            else if (!shortcuts.TryRecord(manager.Status.Gesture)) hotkey();
+        };
+        _registration.HotkeyPressed += _pressed;
         manager.Initialize(settings.Hotkey);
     }
+    private static bool OwnsForeground() =>
+        PInvoke.GetWindowThreadProcessId(PInvoke.GetForegroundWindow(), out var pid) != 0 && pid == PInvoke.GetCurrentProcessId();
     public void Dispose()
     {
         _registration.HotkeyPressed -= _pressed;
+        Shortcuts?.Dispose();
         _registration.Dispose();
     }
 

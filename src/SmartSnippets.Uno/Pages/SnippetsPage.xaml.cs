@@ -284,8 +284,19 @@ public sealed partial class SnippetsPage : Page, IGuardedPage
         edit.Click += async (_, _) => await RunOperation(() => vm.RequestEditAsync(row.Id));
         delete.Click += async (_, _) => await RunOperation(() => vm.DeleteRowAsync(row.Id));
         menu.Items.Add(copy); menu.Items.Add(insert); menu.Items.Add(edit); menu.Items.Add(delete);
+        KeepRowMarked(container, menu);
         if (position is { } point) menu.ShowAt(container, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
         else menu.ShowAt(container); // Keyboard invocation remains anchored to the selected row.
+    }
+
+    // The menu takes the pointer, so the hover fill drops; right-click must not change the selection (it would
+    // switch the editor). The row draws the same fill itself until the menu closes. Setting a background on the
+    // item presenter has no visible effect.
+    private static void KeepRowMarked(Microsoft.UI.Xaml.Controls.Primitives.SelectorItem container, MenuFlyout menu)
+    {
+        if (container.IsSelected || container.ContentTemplateRoot is not Controls.SnippetRowDetails row) return;
+        row.MarkAsMenuTarget(container.ActualHeight);
+        menu.Closed += (_, _) => row.ClearMenuTarget();
     }
 
     private void OnListKeyDown(object sender, KeyRoutedEventArgs e)

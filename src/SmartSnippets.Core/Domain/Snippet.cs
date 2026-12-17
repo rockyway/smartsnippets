@@ -1,3 +1,5 @@
+using SmartSnippets.Core.Settings;
+
 namespace SmartSnippets.Core.Domain;
 
 public sealed record Snippet(
@@ -11,4 +13,5 @@ public sealed record Snippet(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? LastUsedAt,
     int UsageCount,
-    bool IsPassword = false);
+    bool IsPassword = false,
+    HotkeyGesture? Shortcut = null);

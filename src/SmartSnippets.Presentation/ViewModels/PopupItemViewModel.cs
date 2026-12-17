@@ -10,6 +10,7 @@ public sealed record PopupItemViewModel(PopupItemKind Kind, long SnippetId, stri
     public ITextSizeService? TextSize { get; init; }
     public string TagsDisplay { get; init; } = string.Empty;
     public bool IsPassword { get; init; }
+    public string ShortcutText { get; init; } = string.Empty;
     public string ContentText { get; init; } = string.Empty;
     public bool HasFolder => !string.IsNullOrEmpty(FolderChip);
     public string Details => string.Join(" ", new[] { FolderChip, TagsDisplay }.Where(s => !string.IsNullOrEmpty(s)));
@@ -24,7 +25,7 @@ public sealed record PopupItemViewModel(PopupItemKind Kind, long SnippetId, stri
                 : HeadingText;
         }
 
-        return string.Join(", ", new[] { Label, FolderChip, TagsDisplay }.Where(s => !string.IsNullOrEmpty(s)));
+        return string.Join(", ", new[] { Label, ShortcutText, FolderChip, TagsDisplay }.Where(s => !string.IsNullOrEmpty(s)));
     }
 }
 

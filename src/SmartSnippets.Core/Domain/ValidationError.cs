@@ -8,6 +8,8 @@ public enum ValidationError
     FolderNameDuplicate,
     FolderNotFound,
     SnippetNotFound,
+    ShortcutInvalid,
+    ShortcutDuplicate,
 }
 
 public static class ValidationErrorMessages
@@ -20,6 +22,8 @@ public static class ValidationErrorMessages
         ValidationError.FolderNameDuplicate => "A folder with this name already exists.",
         ValidationError.FolderNotFound => "The selected folder no longer exists.",
         ValidationError.SnippetNotFound => "The snippet no longer exists.",
+        ValidationError.ShortcutInvalid => "Use Ctrl, Alt or Win with another key. Ctrl+A, C, V, X and Z are reserved.",
+        ValidationError.ShortcutDuplicate => "Another snippet already uses this shortcut.",
         _ => "Invalid input.",
     };
 }

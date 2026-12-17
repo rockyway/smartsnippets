@@ -8,7 +8,7 @@ public sealed class PopupRowFontSourceTests
     public void BothListsUseSharedSmallerSubduedMetadata()
     {
         var xaml = Source("Controls/SnippetRowDetails.xaml");
-        Assert.Equal(3, xaml.Split("MetadataFontSize(TextSize.FontSize)", StringSplitOptions.None).Length - 1);
+        Assert.Equal(4, xaml.Split("MetadataFontSize(TextSize.FontSize)", StringSplitOptions.None).Length - 1);
         Assert.Contains("size * 0.85", Source("SnippetRowDetails.xaml.cs"));
         Assert.Contains("controls:SnippetRowDetails", Source("Controls/PopupRow.xaml"));
         Assert.Contains("controls:SnippetRowDetails", Source("Pages/SnippetsPage.xaml"));

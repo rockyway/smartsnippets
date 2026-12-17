@@ -1,13 +1,14 @@
 using Microsoft.Data.Sqlite;
 using SmartSnippets.Core.Domain;
 using SmartSnippets.Core.Security;
+using SmartSnippets.Core.Settings;
 
 namespace SmartSnippets.Core.Data;
 
 public sealed class SnippetRepository
 {
     private const string SelectColumns =
-        "SELECT id, text, label, label_is_custom, folder_id, tags, created_at, updated_at, last_used_at, usage_count, is_password FROM snippets";
+        "SELECT id, text, label, label_is_custom, folder_id, tags, created_at, updated_at, last_used_at, usage_count, is_password, shortcut FROM snippets";
 
     private readonly SqliteConnectionFactory _factory;
 
@@ -64,24 +65,24 @@ public sealed class SnippetRepository
         bool isLabelCustom,
         long? folderId,
         IReadOnlyList<string> tags,
-        DateTimeOffset now, bool isPassword = false) => InsertRow(connection, transaction, text, label, isLabelCustom, folderId, tags, now, now, null, 0, isPassword);
+        DateTimeOffset now, bool isPassword = false, HotkeyGesture? shortcut = null) => InsertRow(connection, transaction, text, label, isLabelCustom, folderId, tags, now, now, null, 0, isPassword, shortcut);
 
     public Snippet InsertImported(
         SqliteConnection connection, SqliteTransaction transaction,
         string text, string label, bool isLabelCustom, long? folderId, IReadOnlyList<string> tags,
         DateTimeOffset createdAt, DateTimeOffset updatedAt, DateTimeOffset? lastUsedAt, int usageCount) =>
-        InsertRow(connection, transaction, text, label, isLabelCustom, folderId, tags, createdAt, updatedAt, lastUsedAt, usageCount, false);
+        InsertRow(connection, transaction, text, label, isLabelCustom, folderId, tags, createdAt, updatedAt, lastUsedAt, usageCount, false, null);
 
     private Snippet InsertRow(
         SqliteConnection connection, SqliteTransaction transaction,
         string text, string label, bool isLabelCustom, long? folderId, IReadOnlyList<string> tags,
-        DateTimeOffset createdAt, DateTimeOffset updatedAt, DateTimeOffset? lastUsedAt, int usageCount, bool isPassword)
+        DateTimeOffset createdAt, DateTimeOffset updatedAt, DateTimeOffset? lastUsedAt, int usageCount, bool isPassword, HotkeyGesture? shortcut)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =
-            "INSERT INTO snippets (text, label, label_is_custom, folder_id, tags, created_at, updated_at, last_used_at, usage_count, is_password) " +
-            "VALUES ($text, $label, $custom, $folder, $tags, $created, $updated, $used, $usage, $password); SELECT last_insert_rowid();";
+            "INSERT INTO snippets (text, label, label_is_custom, folder_id, tags, created_at, updated_at, last_used_at, usage_count, is_password, shortcut) " +
+            "VALUES ($text, $label, $custom, $folder, $tags, $created, $updated, $used, $usage, $password, $shortcut); SELECT last_insert_rowid();";
         command.Parameters.AddWithValue("$text", isPassword ? SecretEnvelope.Encode(text, _protector) : text);
         command.Parameters.AddWithValue("$label", label);
         command.Parameters.AddWithValue("$custom", isLabelCustom ? 1 : 0);
@@ -92,10 +93,11 @@ public sealed class SnippetRepository
         command.Parameters.AddWithValue("$used", lastUsedAt is { } used ? DbTime.ToDb(used) : DBNull.Value);
         command.Parameters.AddWithValue("$usage", usageCount);
         command.Parameters.AddWithValue("$password", isPassword ? 1 : 0);
+        command.Parameters.AddWithValue("$shortcut", ShortcutValue(shortcut));
         var id = (long)command.ExecuteScalar()!;
         return new Snippet(id, text, label, isLabelCustom, folderId, TagList.FromStorage(TagList.ToStorage(tags)),
             DbTime.FromDb(DbTime.ToDb(createdAt)), DbTime.FromDb(DbTime.ToDb(updatedAt)),
-            lastUsedAt is { } value ? DbTime.FromDb(DbTime.ToDb(value)) : null, usageCount, isPassword);
+            lastUsedAt is { } value ? DbTime.FromDb(DbTime.ToDb(value)) : null, usageCount, isPassword, shortcut);
     }
 
     /// <summary>
@@ -108,9 +110,9 @@ public sealed class SnippetRepository
         if (rows.Count == 0) return result;
         var nextId = BulkInsert.NextId(connection, transaction, "snippets");
         BulkInsert.Run(connection, transaction,
-            "INSERT INTO snippets (id, text, label, label_is_custom, folder_id, tags, created_at, updated_at, last_used_at, usage_count) VALUES ",
-            "($id{0}, $text{0}, $label{0}, $custom{0}, $folder{0}, $tags{0}, $created{0}, $updated{0}, $used{0}, $usage{0})",
-            ["$id", "$text", "$label", "$custom", "$folder", "$tags", "$created", "$updated", "$used", "$usage"], rows.Count, null,
+            "INSERT INTO snippets (id, text, label, label_is_custom, folder_id, tags, created_at, updated_at, last_used_at, usage_count, shortcut) VALUES ",
+            "($id{0}, $text{0}, $label{0}, $custom{0}, $folder{0}, $tags{0}, $created{0}, $updated{0}, $used{0}, $usage{0}, $shortcut{0})",
+            ["$id", "$text", "$label", "$custom", "$folder", "$tags", "$created", "$updated", "$used", "$usage", "$shortcut"], rows.Count, null,
             (parameters, i) =>
             {
                 var row = rows[i];
@@ -126,9 +128,10 @@ public sealed class SnippetRepository
                 parameters[7].Value = DbTime.ToDb(row.UpdatedAt);
                 parameters[8].Value = row.LastUsedAt is { } lastUsed ? DbTime.ToDb(lastUsed) : DBNull.Value;
                 parameters[9].Value = row.UsageCount;
+                parameters[10].Value = ShortcutValue(row.Shortcut);
                 result.Add(new Snippet(id, row.Text, row.Label, row.IsLabelCustom, row.FolderId, TagList.FromStorage(storedTags),
                     DbTime.FromDb(DbTime.ToDb(row.CreatedAt)), DbTime.FromDb(DbTime.ToDb(row.UpdatedAt)),
-                    row.LastUsedAt is { } value ? DbTime.FromDb(DbTime.ToDb(value)) : null, row.UsageCount));
+                    row.LastUsedAt is { } value ? DbTime.FromDb(DbTime.ToDb(value)) : null, row.UsageCount, Shortcut: row.Shortcut));
             });
         return result;
     }
@@ -143,13 +146,14 @@ public sealed class SnippetRepository
         bool isLabelCustom,
         long? folderId,
         IReadOnlyList<string> tags,
-        DateTimeOffset now, bool isPassword = false)
+        DateTimeOffset now, bool isPassword = false, HotkeyGesture? shortcut = null)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =
             "UPDATE snippets SET text = $text, label = $label, label_is_custom = $custom, folder_id = $folder, " +
-            "tags = $tags, updated_at = $now, is_password = $password WHERE id = $id;";
+            "tags = $tags, updated_at = $now, is_password = $password, shortcut = $shortcut WHERE id = $id;";
+        command.Parameters.AddWithValue("$shortcut", ShortcutValue(shortcut));
         command.Parameters.AddWithValue("$password", isPassword ? 1 : 0);
         command.Parameters.AddWithValue("$text", isPassword ? SecretEnvelope.Encode(text, _protector) : text);
         command.Parameters.AddWithValue("$label", label);
@@ -181,6 +185,8 @@ public sealed class SnippetRepository
         return command.ExecuteNonQuery() > 0;
     }
 
+    private static object ShortcutValue(HotkeyGesture? shortcut) => shortcut is { } value ? value.Encode() : DBNull.Value;
+
     private Snippet Read(SqliteDataReader reader) => new(
         reader.GetInt64(0),
         reader.GetInt64(10) != 0 ? SecretEnvelope.Decode(reader.GetString(1), _protector) : reader.GetString(1),
@@ -192,9 +198,11 @@ public sealed class SnippetRepository
         DbTime.FromDb(reader.GetInt64(7)),
         reader.IsDBNull(8) ? null : DbTime.FromDb(reader.GetInt64(8)),
         (int)Math.Clamp(reader.GetInt64(9), 0, int.MaxValue),
-        reader.GetInt64(10) != 0);
+        reader.GetInt64(10) != 0,
+        !reader.IsDBNull(11) && HotkeyGesture.TryDecode(reader.GetInt64(11), out var shortcut) ? shortcut : null);
 }
 
 public readonly record struct ImportedSnippetRow(
     string Text, string Label, bool IsLabelCustom, long? FolderId, IReadOnlyList<string> Tags,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? LastUsedAt, int UsageCount);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? LastUsedAt, int UsageCount,
+    HotkeyGesture? Shortcut = null);

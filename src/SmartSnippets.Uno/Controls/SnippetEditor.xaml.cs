@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using SmartSnippets.Core.Settings;
 using SmartSnippets.Presentation.Services;
 using SmartSnippets.Presentation.Text;
 using SmartSnippets.Presentation.ViewModels;
@@ -62,6 +63,7 @@ public sealed partial class SnippetEditor : UserControl
             {
                 if (_viewModel is not null)
                 {
+                    _viewModel.SetRecording(false);
                     _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
                     _viewModel.CopyTextCommand.CanExecuteChanged -= OnCopyAvailabilityChanged;
                 }
@@ -187,7 +189,18 @@ public sealed partial class SnippetEditor : UserControl
     }
 
     private void OnEditorLoaded(object sender, RoutedEventArgs e) { _inputUnloaded = false; SyncInputs(); }
-    private void OnEditorUnloaded(object sender, RoutedEventArgs e) { _inputUnloaded = true; ClearInputs(); }
+    private void OnEditorUnloaded(object sender, RoutedEventArgs e) { _inputUnloaded = true; _viewModel?.SetRecording(false); ClearInputs(); }
+    private void OnShortcutCaptured(object? sender, HotkeyGesture gesture)
+    {
+        if (_viewModel is null) return;
+        _viewModel.SetShortcut(gesture);
+        // The recorder has already drawn what was pressed; a rejected combination must not stay there.
+        ShortcutBox.DisplayText = _viewModel.ShortcutDisplay;
+    }
+    private void OnShortcutCleared(object? sender, EventArgs e) => _viewModel?.SetShortcut(null);
+    private void OnShortcutClear(object sender, RoutedEventArgs e) => _viewModel?.SetShortcut(null);
+    private void OnShortcutGotFocus(object sender, RoutedEventArgs e) => _viewModel?.SetRecording(true);
+    private void OnShortcutLostFocus(object sender, RoutedEventArgs e) => _viewModel?.SetRecording(false);
     private void OnLabelInput(object sender, TextChangedEventArgs e) { if (sender is TextBox box && IsUserInput(box)) _viewModel!.Label = box.Text; }
     private void OnTagsInput(object sender, TextChangedEventArgs e) { if (sender is TextBox box && IsUserInput(box)) _viewModel!.TagsInput = box.Text; }
     private void OnFolderNameInput(object sender, TextChangedEventArgs e) { if (sender is TextBox box && IsUserInput(box)) _viewModel!.NewFolderName = box.Text; }
@@ -226,6 +239,9 @@ public sealed partial class SnippetEditor : UserControl
     private Visibility Hide(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
     // Wording comes from UiText (design reference); instance properties so x:Bind can reach them.
+    private string ShortcutLabel => UiText.Shortcut;
+    private string ShortcutHintText => UiText.ShortcutHint;
+    private string ShortcutClearText => UiText.ShortcutClear;
     private string CustomLabelText => UiText.CustomLabel;
     private string PasswordText => UiText.Password;
     private string PasswordAccountHint => UiText.PasswordAccountHint;

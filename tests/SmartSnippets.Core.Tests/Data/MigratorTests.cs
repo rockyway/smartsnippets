@@ -14,11 +14,11 @@ public class MigratorTests
         using var db = new TempDatabase();
         var migrator = new Migrator(db.Factory);
 
-        Assert.Equal(3, migrator.MigrateToLatest());
-        Assert.Equal(3, migrator.MigrateToLatest());
+        Assert.Equal(4, migrator.MigrateToLatest());
+        Assert.Equal(4, migrator.MigrateToLatest());
 
         Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM schema_version"));
-        Assert.Equal(3L, db.Scalar("SELECT version FROM schema_version"));
+        Assert.Equal(4L, db.Scalar("SELECT version FROM schema_version"));
         Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'probe'"));
     }
 
@@ -27,9 +27,9 @@ public class MigratorTests
     {
         using var db = new TempDatabase();
 
-        Assert.Equal(3, new Migrator(db.Factory).MigrateToLatest());
+        Assert.Equal(4, new Migrator(db.Factory).MigrateToLatest());
 
-        Assert.Equal(3L, db.Scalar("SELECT version FROM schema_version"));
+        Assert.Equal(4L, db.Scalar("SELECT version FROM schema_version"));
         foreach (var table in new[] { "probe", "folders", "snippets", "settings" })
         {
             Assert.Equal(1L, db.Scalar($"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}'"));
@@ -45,7 +45,7 @@ public class MigratorTests
         V1Only(db).MigrateToLatest();
         db.Exec("INSERT INTO probe (text) VALUES ('keep me')");
 
-        Assert.Equal(3, new Migrator(db.Factory).MigrateToLatest());
+        Assert.Equal(4, new Migrator(db.Factory).MigrateToLatest());
 
         Assert.Equal("keep me", (string?)db.Scalar("SELECT text FROM probe"));
         Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'snippets'"));
