@@ -124,7 +124,8 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             Folders = new FoldersPageViewModel(Store, Dialogs);
             SettingsPage = new SettingsViewModel(Settings, SettingsStore, _theme, TextSize,
                 _desktop?.Startup ?? new UnavailableStartupRegistration(), _desktop?.Hotkeys ?? new UnavailableHotkeyManager(Settings.Hotkey), elevation,
-                () => boundary.Dispatcher.Post(() => _ = ExitAsync()), () => ShowPreview(), _updates, RestartToUpdateAsync);
+                () => boundary.Dispatcher.Post(() => _ = ExitAsync()), () => ShowPreview(), _updates, RestartToUpdateAsync,
+                Dialogs, AppVersionInfo.Current);
             Gate.AvailabilityChanged += RefreshClipboardAvailability;
             Popup.PropertyChanged += OnPopupPropertyChanged;
             RefreshClipboardAvailability();

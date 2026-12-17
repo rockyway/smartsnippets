@@ -19,6 +19,28 @@ internal sealed class VelopackUpdateEngine : IUpdateEngine
     internal VelopackUpdateEngine(Func<UpdateManager>? create = null) =>
         _create = create ?? (() => new UpdateManager(new GithubSource(Repository, null, false)));
 
+    /// <summary>
+    /// At startup, applies an update that an earlier run downloaded but never applied, then restarts with
+    /// <paramref name="args"/> so a background start stays in the tray. Local only: no network request.
+    /// </summary>
+    internal static void ApplyPendingUpdate(string[] args)
+    {
+        try
+        {
+            var manager = new UpdateManager(new GithubSource(Repository, null, false));
+            if (!manager.IsInstalled || manager.UpdatePendingRestart is not { } pending) return;
+            // This runs before the host starts logging; point the log at the profile so the event is kept.
+            AppLog.Initialize(new SmartSnippets.Core.AppPaths().LogDirectory);
+            AppLog.Info("update_apply_on_start", pending.Version.ToString());
+            manager.ApplyUpdatesAndRestart(pending, args);
+        }
+        catch (Exception ex)
+        {
+            // Never block startup on an update; the running version stays usable.
+            AppLog.Error("update_apply_on_start_failed", ex);
+        }
+    }
+
     public bool IsInstalled
     {
         get
