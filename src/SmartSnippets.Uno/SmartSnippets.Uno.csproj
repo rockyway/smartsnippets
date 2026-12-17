@@ -7,8 +7,8 @@
     <DefaultLanguage>en-US</DefaultLanguage>
     <ApplicationTitle>Smart Snippets</ApplicationTitle>
     <ApplicationId>SmartSnippets</ApplicationId>
-    <ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.2</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
     <AssemblyName>SmartSnippets</AssemblyName>
     <RootNamespace>SmartSnippets.Uno</RootNamespace>
     <DisableImplicitUnoPackages>true</DisableImplicitUnoPackages>
