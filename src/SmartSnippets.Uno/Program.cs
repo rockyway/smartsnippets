@@ -28,8 +28,9 @@ public static class Program
     {
 #if !SMARTSNIPPETS_MEASURE
         // Must run before any other startup work: installer hooks launch this exe with --veloapp-* arguments.
-        // Auto-apply is off because a second launch or an administrator relaunch would otherwise swap the files
-        // under the running instance; updates are applied only from UnoAppHost.ExitAsync.
+        // Velopack's own auto-apply is off because it runs before the single-instance check, where a second launch
+        // would swap the files under the running instance. ApplyPendingUpdate below does it once this process owns
+        // the instance key.
         Velopack.VelopackApp.Build()
             .SetAutoApplyOnStartup(false)
             .OnBeforeUninstallFastCallback(_ => Services.InstallerHooks.RemoveStartupEntry())
@@ -54,6 +55,11 @@ public static class Program
             return;
         }
 
+#if !SMARTSNIPPETS_MEASURE
+        // An update downloaded by an earlier run is applied here, because Windows sign-out and shutdown end the app
+        // without running its Exit path. This restarts the app (same arguments) and does not return when it applies.
+        if (AdministratorRestart.PreviousProcessId(args) is null) Services.VelopackUpdateEngine.ApplyPendingUpdate(args);
+#endif
         _instance = mainInstance;
         _activated = (_, activation) =>
         {

@@ -33,6 +33,31 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task About_ShowsTheRunningVersion()
+    {
+        var dialogs = new RecordingDialogs();
+        using var vm = new SettingsViewModel(new AppSettings(), _store, _theme, _textSize, _startup, _hotkey, _elevation,
+            dialogs: dialogs, appVersion: "0.2.1");
+        Assert.Equal("Version 0.2.1", vm.VersionText);
+        await vm.ShowAboutCommand.ExecuteAsync(null);
+        Assert.Equal(UiText.AboutTitle, dialogs.Title);
+        Assert.Contains("Version 0.2.1", dialogs.Message);
+    }
+
+    [Fact]
+    public void About_WithoutVersion_SaysUnknown() =>
+        Assert.Equal("Version unknown", Create().VersionText);
+
+    private sealed class RecordingDialogs : IDialogService
+    {
+        internal string? Title, Message;
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText) => Task.FromResult(false);
+        public Task<SaveChoice> AskSaveDiscardCancelAsync(string title, string message) => Task.FromResult(SaveChoice.Cancel);
+        public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
+        public Task ShowInfoAsync(string title, string message) { Title = title; Message = message; return Task.CompletedTask; }
+    }
+
+    [Fact]
     public void LoadsPersistedValues()
     {
         _startup.Enabled = true;
