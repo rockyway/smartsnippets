@@ -83,6 +83,16 @@ public static class UiText
 
     // Settings.
     public const string PreviewGlobalDialog = "Preview global dialog";
+
+    public const string AboutTitle = "About Smart Snippets";
+    public const string AboutButton = "About Smart Snippets";
+    public static string VersionLabel(string version) => $"Version {version}";
+    public static string AboutBody(string version) =>
+        $"Smart Snippets\nVersion {version}\n\n"
+        + "Keeps the text you type every day one shortcut away and pastes it into the app you were using.\n\n"
+        + "Website: https://rockyway.github.io/smartsnippets/\n"
+        + "Release notes: https://github.com/rockyway/smartsnippets/releases\n\n"
+        + "\u00a9 2026 PMT Labs LLC";
     public const string RowActionCopy = "Copy";
     public const string RowActionInsert = "Insert";
     public const string RowActionEdit = "Edit";

@@ -110,6 +110,10 @@ public sealed partial class SettingsPage
             case "ViewModel.PreviewGlobalDialogCommand":
                 await Execute(ViewModel.PreviewGlobalDialogCommand);
                 Assert.Equal(1, Assert.Single(f.Boundary.Popups).Shows); Assert.True(f.Host.Popup.IsPreview); break;
+            case "ViewModel.ShowAboutCommand":
+                await Execute(ViewModel.ShowAboutCommand);
+                var about = Assert.IsType<(string Title, string Message)>(f.Boundary.Dialogs.LastInfo);
+                Assert.Contains(ViewModel.AppVersion, about.Message); break;
             default: throw new InvalidOperationException("Unmapped settings action");
         }
     }

@@ -153,11 +153,12 @@ internal sealed class TestDialogs : IDialogService
 {
     internal Queue<SaveChoice> Choices { get; } = [];
     internal int Errors;
+    internal (string Title, string Message)? LastInfo;
     internal Task<SaveChoice>? PendingChoice;
     public Task<bool> ConfirmAsync(string title, string message, string confirmText) => Task.FromResult(true);
     public Task<SaveChoice> AskSaveDiscardCancelAsync(string title, string message) => PendingChoice ?? Task.FromResult(Choices.Count > 0 ? Choices.Dequeue() : SaveChoice.Cancel);
     public Task ShowErrorAsync(string title, string message) { Errors++; return Task.CompletedTask; }
-    public Task ShowInfoAsync(string title, string message) => Task.CompletedTask;
+    public Task ShowInfoAsync(string title, string message) { LastInfo = (title, message); return Task.CompletedTask; }
 }
 internal sealed class TestFiles : ISnippetFileService
 {

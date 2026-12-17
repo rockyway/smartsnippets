@@ -200,6 +200,18 @@
                 Opacity="0.7"
                 Text="Restart with administrator rights to insert into elevated applications."
                 TextWrapping="Wrap" />
+
+            <!-- About -->
+            <TextBlock Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" Text="About" />
+            <TextBlock
+                x:Name="VersionTextBlock"
+                automation:AutomationProperties.AutomationId="AppVersionText"
+                IsTextSelectionEnabled="True"
+                Text="{x:Bind ViewModel.VersionText}" />
+            <Button
+                automation:AutomationProperties.Name="{x:Bind ViewModel.AboutButtonText}"
+                Command="{x:Bind ViewModel.ShowAboutCommand}"
+                Content="{x:Bind ViewModel.AboutButtonText}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

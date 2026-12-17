@@ -93,8 +93,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Action? requestExit = null,
         Action? previewGlobalDialog = null,
         IUpdateService? updates = null,
-        Func<Task>? restartToUpdate = null)
+        Func<Task>? restartToUpdate = null,
+        IDialogService? dialogs = null,
+        string? appVersion = null)
     {
+        _dialogs = dialogs;
+        AppVersion = string.IsNullOrWhiteSpace(appVersion) ? "unknown" : appVersion;
         _settings = initial;
         _settingsStore = settingsStore;
         _theme = theme;
@@ -122,6 +126,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     public ITextSizeService TextSize { get; }
+
+    private readonly IDialogService? _dialogs;
+
+    /// <summary>The running build's version, without build metadata (for example 0.2.1).</summary>
+    public string AppVersion { get; }
+
+    public string VersionText => UiText.VersionLabel(AppVersion);
+
+    public string AboutButtonText => UiText.AboutButton;
 
     public bool CanRestartAsAdmin => !_elevation.IsElevated;
 
@@ -278,6 +291,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void PreviewGlobalDialog() => _previewGlobalDialog?.Invoke();
+
+    [RelayCommand]
+    private Task ShowAbout() =>
+        _dialogs?.ShowInfoAsync(UiText.AboutTitle, UiText.AboutBody(AppVersion)) ?? Task.CompletedTask;
 
     [RelayCommand]
     private void RestoreDefaultHotkey() =>

@@ -10,7 +10,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/SmartSnippets.Presentation/SmartSnippets.Presentation.csproj" />
     <!-- Compile the actual composition root. Only external native/window implementations are omitted. -->
-    <Compile Include="../../src/SmartSnippets.Uno/UiPolicy.cs;../../src/SmartSnippets.Uno/UnoAppHost.cs;../../src/SmartSnippets.Uno/ActivationQueue.cs;../../src/SmartSnippets.Uno/AppProfile.cs;../../src/SmartSnippets.Uno/HostBoundary.cs;../../src/SmartSnippets.Uno/Platforms/Windows/*.cs;../../src/SmartSnippets.Uno/Popup/RecoverablePopupHost.cs;../../src/SmartSnippets.Uno/Popup/PopupContextInsert.cs;../../src/SmartSnippets.Uno/Services/TrayText.cs;../../src/SmartSnippets.Uno/Services/MessageWindowLifetime.cs" LinkBase="App" />
+    <Compile Include="../../src/SmartSnippets.Uno/UiPolicy.cs;../../src/SmartSnippets.Uno/UnoAppHost.cs;../../src/SmartSnippets.Uno/AppVersionInfo.cs;../../src/SmartSnippets.Uno/ActivationQueue.cs;../../src/SmartSnippets.Uno/AppProfile.cs;../../src/SmartSnippets.Uno/HostBoundary.cs;../../src/SmartSnippets.Uno/Platforms/Windows/*.cs;../../src/SmartSnippets.Uno/Popup/RecoverablePopupHost.cs;../../src/SmartSnippets.Uno/Popup/PopupContextInsert.cs;../../src/SmartSnippets.Uno/Services/TrayText.cs;../../src/SmartSnippets.Uno/Services/MessageWindowLifetime.cs" LinkBase="App" />
     <Compile Include="../../src/SmartSnippets.Uno/AdministratorRestart.cs" Link="AdministratorRestart.cs" />
     <Compile Include="../../src/SmartSnippets.Uno/Platforms/Windows/DailyNative/StartupRegistration.cs" Link="App/StartupRegistration.cs" />
     <Compile Include="../../src/SmartSnippets.Uno/Services/IdleTrimSchedule.cs;../../src/SmartSnippets.Uno/Services/IdleMemoryTrimmer.cs" LinkBase="App" />
