@@ -35,8 +35,8 @@ Controls/SnippetRowDetails.xaml|17|PointerExited|OnTargetExited
 Controls/SnippetRowDetails.xaml|1|PointerEntered|OnRowEntered
 Controls/SnippetRowDetails.xaml|1|PointerExited|OnRowExited
 Controls/SnippetRowDetails.xaml|1|PointerMoved|OnRowPointerMoved
-Controls/SnippetRowDetails.xaml|6|PointerEntered|OnTargetEntered
-Controls/SnippetRowDetails.xaml|6|PointerExited|OnTargetExited
+Controls/SnippetRowDetails.xaml|7|PointerEntered|OnTargetEntered
+Controls/SnippetRowDetails.xaml|7|PointerExited|OnTargetExited
 MainWindow.xaml|9|SelectionChanged|OnSelectionChanged
 Pages/FoldersPage.xaml|15|KeyDown|OnNewFolderKeyDown
 Pages/FoldersPage.xaml|16|Command|{x:Bind ViewModel.CreateCommand, Mode=OneWay}
