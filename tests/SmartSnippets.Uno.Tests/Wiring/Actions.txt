@@ -2,36 +2,41 @@ Controls/HoverDetailsSurface.xaml|1|PointerEntered|OnSurfaceEntered
 Controls/HoverDetailsSurface.xaml|1|PointerExited|OnSurfaceExited
 Controls/SnippetEditor.xaml|0|Loaded|OnEditorLoaded
 Controls/SnippetEditor.xaml|0|Unloaded|OnEditorUnloaded
-Controls/SnippetEditor.xaml|2|Invoked|OnSaveAccelerator
-Controls/SnippetEditor.xaml|3|Invoked|OnDiscardAccelerator
-Controls/SnippetEditor.xaml|19|Checked|OnPasswordInput
-Controls/SnippetEditor.xaml|19|Unchecked|OnPasswordInput
+Controls/SnippetEditor.xaml|100|Command|{x:Bind ViewModel.RetrySaveCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|101|Command|{x:Bind CopyAfterAdmissionCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|107|Command|{x:Bind ViewModel.DeleteCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|110|Command|{x:Bind ViewModel.DiscardCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|111|Command|{x:Bind ViewModel.SaveCommand, Mode=OneWay}
 Controls/SnippetEditor.xaml|11|TextChanged|OnTextInput
 Controls/SnippetEditor.xaml|12|PasswordChanged|OnPasswordTextInput
 Controls/SnippetEditor.xaml|12|Paste|OnPasswordPaste
+Controls/SnippetEditor.xaml|19|Checked|OnPasswordInput
+Controls/SnippetEditor.xaml|19|Unchecked|OnPasswordInput
 Controls/SnippetEditor.xaml|26|TextChanged|OnLabelInput
 Controls/SnippetEditor.xaml|27|Toggled|OnCustomLabelInput
-Controls/SnippetEditor.xaml|35|SelectionChanged|OnFolderSelectionChanged
-Controls/SnippetEditor.xaml|39|Command|{x:Bind ViewModel.StartNewFolderCommand, Mode=OneWay}
-Controls/SnippetEditor.xaml|49|KeyDown|OnNewFolderKeyDown
-Controls/SnippetEditor.xaml|49|TextChanged|OnFolderNameInput
-Controls/SnippetEditor.xaml|50|Command|{x:Bind ViewModel.CreateFolderCommand, Mode=OneWay}
-Controls/SnippetEditor.xaml|51|Command|{x:Bind ViewModel.CancelNewFolderCommand, Mode=OneWay}
-Controls/SnippetEditor.xaml|55|TextChanged|OnTagsInput
-Controls/SnippetEditor.xaml|88|Command|{x:Bind ViewModel.RetrySaveCommand, Mode=OneWay}
-Controls/SnippetEditor.xaml|89|Command|{x:Bind CopyAfterAdmissionCommand, Mode=OneWay}
-Controls/SnippetEditor.xaml|95|Command|{x:Bind ViewModel.DeleteCommand, Mode=OneWay}
-Controls/SnippetEditor.xaml|98|Command|{x:Bind ViewModel.DiscardCommand, Mode=OneWay}
-Controls/SnippetEditor.xaml|99|Command|{x:Bind ViewModel.SaveCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|2|Invoked|OnSaveAccelerator
+Controls/SnippetEditor.xaml|38|Cleared|OnShortcutCleared
+Controls/SnippetEditor.xaml|38|GestureCaptured|OnShortcutCaptured
+Controls/SnippetEditor.xaml|38|GotFocus|OnShortcutGotFocus
+Controls/SnippetEditor.xaml|38|LostFocus|OnShortcutLostFocus
+Controls/SnippetEditor.xaml|39|Click|OnShortcutClear
+Controls/SnippetEditor.xaml|3|Invoked|OnDiscardAccelerator
+Controls/SnippetEditor.xaml|47|SelectionChanged|OnFolderSelectionChanged
+Controls/SnippetEditor.xaml|51|Command|{x:Bind ViewModel.StartNewFolderCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|61|KeyDown|OnNewFolderKeyDown
+Controls/SnippetEditor.xaml|61|TextChanged|OnFolderNameInput
+Controls/SnippetEditor.xaml|62|Command|{x:Bind ViewModel.CreateFolderCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|63|Command|{x:Bind ViewModel.CancelNewFolderCommand, Mode=OneWay}
+Controls/SnippetEditor.xaml|67|TextChanged|OnTagsInput
+Controls/SnippetRowDetails.xaml|16|PointerEntered|OnTargetEntered
+Controls/SnippetRowDetails.xaml|16|PointerExited|OnTargetExited
+Controls/SnippetRowDetails.xaml|17|PointerEntered|OnTargetEntered
+Controls/SnippetRowDetails.xaml|17|PointerExited|OnTargetExited
 Controls/SnippetRowDetails.xaml|1|PointerEntered|OnRowEntered
 Controls/SnippetRowDetails.xaml|1|PointerExited|OnRowExited
 Controls/SnippetRowDetails.xaml|1|PointerMoved|OnRowPointerMoved
-Controls/SnippetRowDetails.xaml|5|PointerEntered|OnTargetEntered
-Controls/SnippetRowDetails.xaml|5|PointerExited|OnTargetExited
-Controls/SnippetRowDetails.xaml|12|PointerEntered|OnTargetEntered
-Controls/SnippetRowDetails.xaml|12|PointerExited|OnTargetExited
-Controls/SnippetRowDetails.xaml|13|PointerEntered|OnTargetEntered
-Controls/SnippetRowDetails.xaml|13|PointerExited|OnTargetExited
+Controls/SnippetRowDetails.xaml|6|PointerEntered|OnTargetEntered
+Controls/SnippetRowDetails.xaml|6|PointerExited|OnTargetExited
 MainWindow.xaml|9|SelectionChanged|OnSelectionChanged
 Pages/FoldersPage.xaml|15|KeyDown|OnNewFolderKeyDown
 Pages/FoldersPage.xaml|16|Command|{x:Bind ViewModel.CreateCommand, Mode=OneWay}
@@ -47,9 +52,9 @@ Pages/SettingsPage.xaml|17|LostFocus|OnRecorderLostFocus
 Pages/SettingsPage.xaml|18|Click|OnChangeClick
 Pages/SettingsPage.xaml|19|Command|{x:Bind ViewModel.RestoreDefaultHotkeyCommand}
 Pages/SettingsPage.xaml|23|SelectionChanged|OnTextSizeSelectionChanged
-Pages/SettingsPage.xaml|28|ValueChanged|OnCustomSizeChanged
 Pages/SettingsPage.xaml|28|GotFocus|OnCustomSizeGotFocus
 Pages/SettingsPage.xaml|28|LostFocus|OnCustomSizeLostFocus
+Pages/SettingsPage.xaml|28|ValueChanged|OnCustomSizeChanged
 Pages/SettingsPage.xaml|32|SelectionChanged|OnThemeSelectionChanged
 Pages/SettingsPage.xaml|37|SelectionChanged|OnPaletteSelectionChanged
 Pages/SettingsPage.xaml|43|Toggled|OnStartupToggled
@@ -65,8 +70,8 @@ Pages/SnippetsPage.xaml|32|Click|OnBrowseNewFolderClick
 Pages/SnippetsPage.xaml|35|KeyDown|OnBrowseNewFolderKeyDown
 Pages/SnippetsPage.xaml|38|Command|{x:Bind ViewModel.List.CancelNewFolderCommand, Mode=OneWay}
 Pages/SnippetsPage.xaml|39|Command|{x:Bind ViewModel.List.CreateFolderCommand, Mode=OneWay}
-Pages/SnippetsPage.xaml|54|TextChanged|OnSearchChanged
 Pages/SnippetsPage.xaml|54|KeyDown|OnSearchKeyDown
+Pages/SnippetsPage.xaml|54|TextChanged|OnSearchChanged
 Pages/SnippetsPage.xaml|55|Click|OnSortClick
 Pages/SnippetsPage.xaml|59|Click|OnSortLast
 Pages/SnippetsPage.xaml|60|Click|OnSortUsage
@@ -79,18 +84,18 @@ Pages/SnippetsPage.xaml|70|ContainerContentChanging|OnSnippetContainerContentCha
 Pages/SnippetsPage.xaml|70|ItemClick|OnItemClick
 Pages/SnippetsPage.xaml|70|KeyDown|OnListKeyDown
 Pages/SnippetsPage.xaml|79|Click|OnBackClick
-Popup/PopupWindow.xaml|1|KeyDown|OnKeyDown
 Popup/PopupWindow.xaml|15|TextChanged|OnSearchChanged
 Popup/PopupWindow.xaml|16|Command|{x:Bind ViewModel.ToggleLayoutCommand, Mode=OneWay}
 Popup/PopupWindow.xaml|18|Click|OnSortClick
+Popup/PopupWindow.xaml|1|KeyDown|OnKeyDown
 Popup/PopupWindow.xaml|22|Click|OnSortLast
 Popup/PopupWindow.xaml|23|Click|OnSortUsage
 Popup/PopupWindow.xaml|24|Click|OnSortCreated
 Popup/PopupWindow.xaml|25|Click|OnSortUpdated
 Popup/PopupWindow.xaml|26|Command|{x:Bind ViewModel.AddSnippetCommand, Mode=OneWay}
 Popup/PopupWindow.xaml|28|Command|{x:Bind ViewModel.OpenMainWindowCommand, Mode=OneWay}
-Popup/PopupWindow.xaml|31|ItemClick|OnItemClick
 Popup/PopupWindow.xaml|31|ContainerContentChanging|OnContainerContentChanging
+Popup/PopupWindow.xaml|31|ItemClick|OnItemClick
 Popup/PopupWindow.xaml|50|Click|OnCopyFailedText
 Popup/PopupWindow.xaml|51|Command|{x:Bind ViewModel.RestartAsAdminCommand, Mode=OneWay}
 Popup/PopupWindow.xaml|52|Command|{x:Bind ViewModel.PasteAnywayCommand, Mode=OneWay}

@@ -231,7 +231,7 @@
                     automation:AutomationProperties.Name="Snippets">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:SnippetRowViewModel">
-                            <controls:SnippetRowDetails Label="{x:Bind Label}" FolderName="{x:Bind FolderName}"
+                            <controls:SnippetRowDetails Label="{x:Bind Label}" ShortcutText="{x:Bind ShortcutText}" FolderName="{x:Bind FolderName}"
                                 TagsDisplay="{x:Bind TagsDisplay}" ContentText="{x:Bind ContentText}" TextSize="{x:Bind TextSize}" />
                         </DataTemplate>
                     </ListView.ItemTemplate>

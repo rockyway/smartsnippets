@@ -29,5 +29,9 @@ public static class Migrations
             CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """),
         new Migration(3, "ALTER TABLE snippets ADD COLUMN is_password INTEGER NOT NULL DEFAULT 0 CHECK(is_password IN (0,1));"),
+        new Migration(4, """
+            ALTER TABLE snippets ADD COLUMN shortcut INTEGER NULL;
+            CREATE UNIQUE INDEX ix_snippets_shortcut ON snippets(shortcut) WHERE shortcut IS NOT NULL;
+            """),
     ];
 }

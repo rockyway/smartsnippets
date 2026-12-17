@@ -185,11 +185,28 @@ public static class UiText
         ImportFormat.Rephlo => "Rephlo", ImportFormat.InkSpoke => "InkSpoke",
         _ => throw new ArgumentOutOfRangeException(nameof(format))
     };
+    public const string Shortcut = "Shortcut";
+    public const string ShortcutClear = "Clear";
+    public const string ShortcutHint = "Optional. Pastes this snippet straight into the focused textbox.";
+    public static string ShortcutNeedsModifier(string key) => $"{key} on its own can\u2019t be a shortcut. Hold Ctrl, Alt or Win while pressing it.";
+    public const string SnippetNotPasted = "Snippet not pasted";
+    public const string SnippetPasteNotice = "Snippet pasted";
+    public const string SnippetClipboardNotPreserved = "Your current clipboard content can\u2019t be preserved. Use the popup to paste it.";
+    public const string SnippetTargetElevated = "The target runs as administrator. Use the popup to restart as administrator.";
+    public const string ShortcutNotRegistered = "Shortcut not registered";
+    public static string ShortcutReserved(string keys) => $"{keys} is reserved for editing. Try a different combination.";
+    public static string ShortcutUsedByPopup(string keys) => $"{keys} already opens the Smart Snippets popup. Press a different combination.";
+    public static string ShortcutUsedBySnippet(string keys, string label) => $"{keys} is already used by \u201c{label}\u201d. Press a different combination.";
+    public static string ShortcutUsedByOtherApp(string keys) => $"Another app is already using {keys}. Try a different combination.";
+    public static string ShortcutInactive(string keys) => $"Inactive: another app is using {keys}.";
+    public static string ShortcutsInactive(IEnumerable<string> keys) => $"Another app is using {string.Join(", ", keys)}.";
+
     public static string ImportSummary(ImportSummary s) =>
         $"Imported {s.Imported} {(s.Imported == 1 ? "snippet" : "snippets")} from {FormatName(s.Format)}.\n" +
         $"Skipped {s.SkippedDuplicates} {(s.SkippedDuplicates == 1 ? "duplicate" : "duplicates")}.\n" +
         $"Skipped {s.SkippedUnsupported} unsupported {(s.SkippedUnsupported == 1 ? "entry" : "entries")}.\n" +
-        $"Rejected {s.Rejected} malformed {(s.Rejected == 1 ? "entry" : "entries")}.";
+        $"Rejected {s.Rejected} malformed {(s.Rejected == 1 ? "entry" : "entries")}." +
+        (s.ShortcutsDropped == 0 ? "" : $"\nDropped {s.ShortcutsDropped} conflicting or invalid {(s.ShortcutsDropped == 1 ? "shortcut" : "shortcuts")}.");
     public static string ImportRefusalMessage(ImportFailure f)
     {
         var format = f.Format ?? ImportFormat.Native;

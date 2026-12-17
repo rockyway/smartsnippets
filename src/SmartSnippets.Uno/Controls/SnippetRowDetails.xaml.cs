@@ -41,6 +41,8 @@ public sealed partial class SnippetRowDetails : UserControl
     public static readonly DependencyProperty FolderNameProperty = DependencyProperty.Register(nameof(FolderName), typeof(string), typeof(SnippetRowDetails), new PropertyMetadata(string.Empty, Changed));
     public static readonly DependencyProperty TagsDisplayProperty = DependencyProperty.Register(nameof(TagsDisplay), typeof(string), typeof(SnippetRowDetails), new PropertyMetadata(string.Empty, Changed));
     public static readonly DependencyProperty ContentTextProperty = DependencyProperty.Register(nameof(ContentText), typeof(string), typeof(SnippetRowDetails), new PropertyMetadata(string.Empty, Changed));
+    public static readonly DependencyProperty ShortcutTextProperty = DependencyProperty.Register(nameof(ShortcutText), typeof(string), typeof(SnippetRowDetails), new PropertyMetadata(string.Empty, Changed));
+    public string ShortcutText { get => (string)GetValue(ShortcutTextProperty); set => SetValue(ShortcutTextProperty, value); }
     public static readonly DependencyProperty TextSizeProperty = DependencyProperty.Register(nameof(TextSize), typeof(ITextSizeService), typeof(SnippetRowDetails), new PropertyMetadata(null, Changed));
     public string Label { get => (string)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
     public string FolderName { get => (string)GetValue(FolderNameProperty); set => SetValue(FolderNameProperty, value); }
@@ -54,6 +56,16 @@ public sealed partial class SnippetRowDetails : UserControl
         foreach (var hover in _hovers.Values) hover.Dispose();
         _hovers.Clear();
     }
+    // Stretches past the item padding (16,0,12,0) and row padding to cover the same area as the hover fill.
+    internal void MarkAsMenuTarget(double rowHeight)
+    {
+        var vertical = Math.Max(0, (rowHeight - ActualHeight) / 2) + 2;
+        MenuMarker.Margin = new Thickness(-12, -vertical, -8, -vertical);
+        MenuMarker.Visibility = Visibility.Visible;
+    }
+
+    internal void ClearMenuTarget() => MenuMarker.Visibility = Visibility.Collapsed;
+
     private void OnTargetEntered(object sender, PointerRoutedEventArgs e)
     {
         if (sender is not TextBlock target) return;

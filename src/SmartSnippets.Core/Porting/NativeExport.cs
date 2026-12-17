@@ -35,7 +35,7 @@ public static class NativeExport
             folders.Select(f => new NativeFolder(f.Name)).ToArray(),
             snippets.Select(v => new NativeSnippet(v.Snippet.Text, v.Snippet.Label, v.Snippet.IsLabelCustom, v.FolderName,
                 v.Snippet.Tags, v.Snippet.UsageCount, v.Snippet.CreatedAt.ToUnixTimeMilliseconds(),
-                v.Snippet.UpdatedAt.ToUnixTimeMilliseconds(), v.Snippet.LastUsedAt?.ToUnixTimeMilliseconds())).ToArray());
+                v.Snippet.UpdatedAt.ToUnixTimeMilliseconds(), v.Snippet.LastUsedAt?.ToUnixTimeMilliseconds(), v.Snippet.Shortcut?.Encode())).ToArray());
         using var buffer = new BoundedBufferStream(SnippetFileRules.MaxImportBytes);
         try
         {

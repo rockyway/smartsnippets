@@ -12,6 +12,9 @@ namespace SmartSnippets.Uno.Controls;
 public sealed partial class ShortcutRecorder : UserControl
 {
     private const string Placeholder = "Click here and press a shortcut";
+    private const string Listening = "Listening\u2026 press a shortcut";
+
+    private bool _listening;
 
     private string _displayText = string.Empty;
 
@@ -43,11 +46,34 @@ public sealed partial class ShortcutRecorder : UserControl
     {
         base.OnPointerPressed(e);
         Focus(FocusState.Pointer);
+        // Unhandled, the press bubbles to the surrounding ScrollViewer, which takes the focus back.
+        e.Handled = true;
+    }
+
+    protected override void OnPointerReleased(PointerRoutedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        e.Handled = true;
+        // The click's own focus handling can still run after this; take the focus once it has finished.
+        DispatcherQueue.TryEnqueue(() => Focus(FocusState.Pointer));
+    }
+
+    protected override void OnGotFocus(RoutedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        SetListening(true);
     }
 
     protected override void OnLostFocus(RoutedEventArgs e)
     {
         base.OnLostFocus(e);
+        SetListening(false);
+    }
+
+    private void SetListening(bool listening)
+    {
+        _listening = listening;
+        ActiveRing.Visibility = listening ? Visibility.Visible : Visibility.Collapsed;
         ShowDisplay();
     }
 
@@ -162,5 +188,5 @@ public sealed partial class ShortcutRecorder : UserControl
     }
 
     private void ShowDisplay() =>
-        DisplayBlock.Text = _displayText.Length == 0 ? Placeholder : _displayText;
+        DisplayBlock.Text = _displayText.Length != 0 ? _displayText : _listening ? Listening : Placeholder;
 }

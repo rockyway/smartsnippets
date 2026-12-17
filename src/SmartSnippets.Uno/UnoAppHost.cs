@@ -4,6 +4,7 @@ using SmartSnippets.Core.Settings;
 using SmartSnippets.Core.Store;
 using SmartSnippets.Presentation.Navigation;
 using SmartSnippets.Presentation.Services;
+using SmartSnippets.Presentation.Text;
 using SmartSnippets.Presentation.ViewModels;
 using SmartSnippets.Uno.Platforms.Windows;
 
@@ -103,6 +104,11 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             });
             if (_desktop is not null) Gate.ComposeDesktop(_desktop.Operations);
             Gate.Compose(Store);
+            if (_desktop?.Shortcuts is { } shortcuts)
+            {
+                shortcuts.Triggered = id => _ = RunOperationAsync(() => InjectSnippetAsync(id));
+                shortcuts.Start(Store);
+            }
             Dialogs = boundary.CreateDialogs(false, TextSize);
             _elevation = _desktop?.Elevation ?? new UnavailableElevation();
             var elevation = new CoordinatedElevation(this);
@@ -110,10 +116,11 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             _popupHost = new DeferredPopupHost(new Popup.RecoverablePopupHost(EnsurePopup, () => _popup?.Hide()));
             Popup = new PopupViewModel(Store, SettingsStore, Settings, Gate, Gate, elevation, _popupHost,
                 boundary.CreateDialogs(true, TextSize), new HostNotifier(this), () => boundary.Dispatcher.Post(() => _ = ExitAsync()),
-                TextSize, action => boundary.Dispatcher.Post(() => { if (!_disposed) action(); }), sort);
+                TextSize, action => boundary.Dispatcher.Post(() => { if (!_disposed) action(); }), sort, _desktop?.Shortcuts);
             Snippets = new SnippetsPageViewModel(Store, Dialogs, Gate, files: boundary.CreateFiles(), textSize: TextSize,
                 insertRow: id => RunOperationAsync(() => Popup.InsertFromMainAsync(id)),
-                canInsertRow: () => !_exiting && Gate.CanInsert && Popup.CanInsertFromMain, sortPreference: sort);
+                canInsertRow: () => !_exiting && Gate.CanInsert && Popup.CanInsertFromMain, sortPreference: sort,
+                shortcuts: _desktop?.Shortcuts);
             Folders = new FoldersPageViewModel(Store, Dialogs);
             SettingsPage = new SettingsViewModel(Settings, SettingsStore, _theme, TextSize,
                 _desktop?.Startup ?? new UnavailableStartupRegistration(), _desktop?.Hotkeys ?? new UnavailableHotkeyManager(Settings.Hotkey), elevation,
@@ -134,6 +141,8 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
             EnsurePopup();
             if (_desktop is not null && !_desktop.Hotkeys.Status.IsRegistered)
                 _tray.Notify("Shortcut not registered", _desktop.Hotkeys.Status.Message);
+            if (_desktop?.Shortcuts?.InactiveGestures is { Count: > 0 } inactive)
+                _tray.Notify(UiText.ShortcutNotRegistered, UiText.ShortcutsInactive(inactive.Select(gesture => gesture.ToDisplayString())));
             await ApplyLaunchOptionsAsync(options, !background);
             if (ExitSuperseded) return;
             _idleMemoryTrimmer = boundary.CreateIdleMemoryTrimmer(() => CanTrimIdleMemory);
@@ -224,6 +233,31 @@ internal sealed partial class UnoAppHost(HostBoundary boundary, Func<AppProfile>
         }
         RefreshClipboardAvailability();
         return true;
+    }
+    /// <summary>A snippet shortcut: capture the focused target and paste, without showing any window.</summary>
+    internal async Task InjectSnippetAsync(long snippetId)
+    {
+        // An open popup or editor owns the captured target; never replace it underneath them.
+        if (!CanPresentPopup || !Gate.IsIdle || _popupVisible || _pendingCaptured || _previewActive || Popup.IsEditorOpen) return;
+        // Capture refuses our own windows, so the shortcut does nothing while Smart Snippets has focus.
+        var target = Gate.Capture();
+        if (target is null) return;
+        try
+        {
+            var result = await Gate.InsertAsync(target, snippetId);
+            if (_disposed || result.Message.Length == 0) return;
+            _tray?.Notify(result.Outcome == InsertionOutcome.Inserted ? UiText.SnippetPasteNotice : UiText.SnippetNotPasted,
+                result.Outcome switch
+                {
+                    InsertionOutcome.ClipboardNotPreserved => UiText.SnippetClipboardNotPreserved,
+                    InsertionOutcome.TargetElevated => UiText.SnippetTargetElevated,
+                    _ => result.Message,
+                });
+        }
+        finally
+        {
+            if (!_pendingCaptured) Gate.ClearCapturedTarget();
+        }
     }
     private void OnPopupHidden(object? sender, EventArgs args)
     {

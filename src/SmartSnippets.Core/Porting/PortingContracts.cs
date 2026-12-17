@@ -1,3 +1,5 @@
+using SmartSnippets.Core.Settings;
+
 namespace SmartSnippets.Core.Porting;
 
 public enum ImportFormat { Native, TermFlow, Rephlo, InkSpoke }
@@ -40,13 +42,16 @@ public sealed record ImportCandidate(
     string? Label,
     string? FolderName,
     IReadOnlyList<string> Tags,
-    ImportStats? Stats);
+    ImportStats? Stats,
+    HotkeyGesture? Shortcut = null,
+    bool ShortcutInvalid = false);
 
 /// <summary>TextOnly: TermFlow, Rephlo, InkSpoke. FullRow: native (user decision A1, §4.3.5).</summary>
 public enum DedupeMode { TextOnly, FullRow }
 
 /// <summary><see cref="FolderNames"/> are folders to ensure exist even if no candidate uses them (native files only).</summary>
-public sealed record ImportBatch(IReadOnlyList<ImportCandidate> Candidates, IReadOnlyList<string> FolderNames, DedupeMode Dedupe);
+public sealed record ImportBatch(IReadOnlyList<ImportCandidate> Candidates, IReadOnlyList<string> FolderNames, DedupeMode Dedupe,
+    Func<HotkeyGesture, bool>? CanAssignShortcut = null);
 
 public sealed record ParsedImport(
     ImportFormat Format,
@@ -67,7 +72,7 @@ public sealed record ImportParseResult(ParsedImport? Parsed, ImportFailure? Fail
 }
 
 /// <summary>What the store wrote. <see cref="Rejected"/> counts candidates that failed SnippetValidator.</summary>
-public sealed record ImportCommit(IReadOnlyList<long> SnippetIds, int FoldersCreated, int SkippedDuplicates, int Rejected);
+public sealed record ImportCommit(IReadOnlyList<long> SnippetIds, int FoldersCreated, int SkippedDuplicates, int Rejected, int ShortcutsDropped = 0);
 
 public sealed record ImportSummary(
     ImportFormat Format,
@@ -76,7 +81,8 @@ public sealed record ImportSummary(
     int SkippedDuplicates,
     int SkippedUnsupported,
     int Rejected,
-    int FoldersCreated)
+    int FoldersCreated,
+    int ShortcutsDropped = 0)
 {
     public bool IsBalanced => Imported + SkippedDuplicates + SkippedUnsupported + Rejected == Entries;
 }

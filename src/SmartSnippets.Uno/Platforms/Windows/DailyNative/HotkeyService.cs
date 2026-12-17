@@ -19,7 +19,7 @@ internal sealed class HotkeyService : IHotkeyRegistration, IDisposable
     }
 
     /// <summary>Raised on the UI thread with the Stopwatch timestamp taken when WM_HOTKEY arrived, for any registered id.</summary>
-    public event Action<long>? HotkeyPressed;
+    public event Action<int, long>? HotkeyPressed;
 
     public HotkeyRegistration Register(int id, uint modifiers, uint virtualKey)
     {
@@ -65,7 +65,7 @@ internal sealed class HotkeyService : IHotkeyRegistration, IDisposable
     {
         if (message == PInvoke.WM_HOTKEY && _registered.Contains((int)wParam))
         {
-            HotkeyPressed?.Invoke(Stopwatch.GetTimestamp());
+            HotkeyPressed?.Invoke((int)wParam, Stopwatch.GetTimestamp());
         }
     }
 }

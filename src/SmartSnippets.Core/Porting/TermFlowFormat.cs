@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SmartSnippets.Core.Settings;
 
 namespace SmartSnippets.Core.Porting;
 
@@ -46,8 +47,17 @@ internal static class TermFlowFormat
         var created = JsonFields.EpochMs(entry, "createdAt", now) ?? now;
         var updated = JsonFields.EpochMs(entry, "updatedAt", now) ?? created;
         if (updated < created) updated = created;
+        HotkeyGesture? shortcut = null;
+        var shortcutInvalid = false;
+        if (native && entry.TryGetProperty("shortcut", out var raw) && raw.ValueKind != JsonValueKind.Null)
+        {
+            if (raw.ValueKind == JsonValueKind.Number && raw.TryGetInt64(out var encoded) && HotkeyGesture.TryDecode(encoded, out var gesture))
+                shortcut = gesture;
+            else shortcutInvalid = true;
+        }
         candidate = new(index, text!, label, folder, tags,
-            new(created, updated, JsonFields.EpochMs(entry, "lastUsedAt", now), JsonFields.Count(entry, "usageCount")));
+            new(created, updated, JsonFields.EpochMs(entry, "lastUsedAt", now), JsonFields.Count(entry, "usageCount")),
+            shortcut, shortcutInvalid);
         return null;
     }
 

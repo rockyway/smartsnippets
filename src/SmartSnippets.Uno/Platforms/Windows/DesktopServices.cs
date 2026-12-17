@@ -10,6 +10,7 @@ internal interface IDesktopServices : IDisposable
     IStartupRegistration Startup { get; }
     IElevation Elevation { get; }
     bool StartupMigrationFailed => false;
+    SnippetShortcutService? Shortcuts => null;
 }
 
 internal interface IClipboardOperations : ITargetProbe, IPasteDispatcher, IClipboardService

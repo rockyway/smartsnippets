@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SmartSnippets.Core.Domain;
 using SmartSnippets.Core.Logging;
+using SmartSnippets.Core.Settings;
 using SmartSnippets.Core.Store;
 using SmartSnippets.Presentation.Services;
 using SmartSnippets.Presentation.Text;
@@ -25,7 +26,8 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
 
     private long? _snippetId;
     private Snippet? _current;
-    private Baseline _baseline = new(string.Empty, string.Empty, false, null, [], false);
+    private Baseline _baseline = new(string.Empty, string.Empty, false, null, [], false, null);
+    private readonly ISnippetShortcuts? _shortcuts;
     private bool _loading;
     private bool _updatingChoices;
     private bool _settingLabel;
@@ -160,8 +162,10 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
         IDialogService dialogs,
         long? snippetId,
         IClipboardService? clipboard = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        ISnippetShortcuts? shortcuts = null)
     {
+        _shortcuts = shortcuts;
         _store = store;
         _dialogs = dialogs;
         _clipboard = clipboard;
@@ -178,6 +182,68 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
 
         Load(existing);
         _store.Changed += OnStoreChanged;
+    }
+
+    private HotkeyGesture? _shortcut;
+
+    /// <summary>The draft shortcut; change it through <see cref="SetShortcut"/>.</summary>
+    public HotkeyGesture? Shortcut
+    {
+        get => _shortcut;
+        private set
+        {
+            if (!SetProperty(ref _shortcut, value)) return;
+            OnPropertyChanged(nameof(ShortcutDisplay));
+            OnPropertyChanged(nameof(HasShortcut));
+        }
+    }
+
+    public string ShortcutDisplay => Shortcut?.ToDisplayString() ?? string.Empty;
+    public bool HasShortcut => Shortcut is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowShortcutInactive))]
+    private string _shortcutError = string.Empty;
+
+    /// <summary>The saved shortcut is held by another app, so pressing it does nothing.</summary>
+    private bool IsShortcutInactive => _snippetId is { } id && Shortcut is not null && Shortcut == _baseline.Shortcut
+        && _shortcuts?.IsInactive(id) == true;
+    public bool ShowShortcutInactive => ShortcutError.Length == 0 && IsShortcutInactive;
+    public string ShortcutWarning => IsShortcutInactive ? UiText.ShortcutInactive(ShortcutDisplay) : string.Empty;
+
+    public void SetShortcut(HotkeyGesture? gesture)
+    {
+        if (IsDeleted) return;
+        if (gesture is { } value)
+        {
+            // A stray bare key (the tail of a combination Windows gave elsewhere) must not replace the reason shown.
+            const uint required = HotkeyGesture.ModControl | HotkeyGesture.ModAlt | HotkeyGesture.ModWin;
+            if ((value.Modifiers & required) == 0 && ShortcutError.Length != 0) return;
+            if (_shortcuts?.Validate(value, _snippetId) is { } problem)
+            {
+                // Rejected combinations never enter the draft; the recorder keeps listening.
+                ShortcutError = problem;
+                NotifyShortcutState();
+                return;
+            }
+        }
+
+        Shortcut = gesture;
+        ShortcutError = string.Empty;
+        NotifyShortcutState();
+        RecomputeDirty();
+    }
+
+    /// <summary>While the recorder has focus, combinations already registered globally are delivered to it.</summary>
+    public void SetRecording(bool recording)
+    {
+        if (_shortcuts is not null) _shortcuts.Recorder = recording ? gesture => SetShortcut(gesture) : null;
+    }
+
+    private void NotifyShortcutState()
+    {
+        OnPropertyChanged(nameof(ShowShortcutInactive));
+        OnPropertyChanged(nameof(ShortcutWarning));
     }
 
     /// <summary>Folders to pick from: Unfiled first, then by name.</summary>
@@ -233,7 +299,14 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
         try
         {
             ClearErrors();
-            var draft = new SnippetDraft(Text, Label, IsLabelCustom, SelectedFolder.Id, TagsInput, IsPassword);
+            // Only a changed shortcut is re-checked, so an inactive saved one never blocks saving.
+            if (Shortcut != _baseline.Shortcut && Shortcut is { } gesture && _shortcuts?.Validate(gesture, _snippetId) is { } problem)
+            {
+                ShortcutError = problem;
+                return false;
+            }
+
+            var draft = new SnippetDraft(Text, Label, IsLabelCustom, SelectedFolder.Id, TagsInput, IsPassword, Shortcut);
             StoreResult<Snippet> result;
             try
             {
@@ -522,6 +595,7 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
             || IsLabelCustom != _baseline.IsLabelCustom
             || (IsLabelCustom && !string.Equals(Label, _baseline.Label, StringComparison.Ordinal))
             || SelectedFolder.Id != _baseline.FolderId
+            || Shortcut != _baseline.Shortcut
             || !tags.SequenceEqual(_baseline.Tags, StringComparer.Ordinal);
     }
 
@@ -540,6 +614,7 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
             IsLabelCustom = IsPassword || (snippet?.IsLabelCustom ?? false);
             SetLabel(IsLabelCustom ? snippet!.Label : Suggestion);
             SelectedFolder = ChoiceFor(snippet?.FolderId);
+            Shortcut = snippet?.Shortcut;
             ClearErrors();
         }
         finally
@@ -550,6 +625,7 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
 
         OnPropertyChanged(nameof(LabelPlaceholder));
         _baseline = CaptureBaseline();
+        NotifyShortcutState();
         RecomputeDirty();
         RefreshMetadata();
     }
@@ -568,6 +644,7 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
             IsLabelCustom = saved.IsPassword || saved.IsLabelCustom;
             SetLabel(saved.Label);
             SelectedFolder = ChoiceFor(saved.FolderId);
+            Shortcut = saved.Shortcut;
         }
         finally
         {
@@ -577,12 +654,13 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
 
         OnPropertyChanged(nameof(LabelPlaceholder));
         _baseline = CaptureBaseline();
+        NotifyShortcutState();
         RecomputeDirty();
         RefreshMetadata();
     }
 
     private Baseline CaptureBaseline() =>
-        new(Text, Label, IsLabelCustom, SelectedFolder.Id, TagList.Parse(TagsInput), IsPassword);
+        new(Text, Label, IsLabelCustom, SelectedFolder.Id, TagList.Parse(TagsInput), IsPassword, Shortcut);
 
     private void RefreshMetadata()
     {
@@ -613,6 +691,7 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
         LabelError = string.Empty;
         FolderError = string.Empty;
         GeneralError = string.Empty;
+        ShortcutError = string.Empty;
     }
 
     private void ApplyError(StoreResult result)
@@ -624,6 +703,10 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
                 break;
             case ValidationError.LabelRequired:
                 LabelError = result.Message;
+                break;
+            case ValidationError.ShortcutInvalid:
+            case ValidationError.ShortcutDuplicate:
+                ShortcutError = result.Message;
                 break;
             case ValidationError.FolderNotFound:
                 FolderError = result.Message;
@@ -742,5 +825,6 @@ public sealed partial class SnippetEditorViewModel : ObservableObject, IDisposab
         bool IsLabelCustom,
         long? FolderId,
         IReadOnlyList<string> Tags,
-        bool IsPassword);
+        bool IsPassword,
+        HotkeyGesture? Shortcut);
 }

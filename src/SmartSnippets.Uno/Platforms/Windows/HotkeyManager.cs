@@ -20,6 +20,9 @@ internal sealed class HotkeyManager : IHotkeyManager
 
     public HotkeyStatus Status => _status;
 
+    /// <summary>Label of the snippet holding a combination, so the popup hotkey cannot take it over.</summary>
+    internal Func<HotkeyGesture, string?>? UsedBySnippet { get; set; }
+
     public event EventHandler? StatusChanged;
 
     /// <summary>Registers the saved gesture at startup. On failure the app keeps running without a hotkey.</summary>
@@ -45,6 +48,11 @@ internal sealed class HotkeyManager : IHotkeyManager
         if (_status.IsRegistered && _status.Gesture == gesture)
         {
             return new HotkeyChangeResult(true, $"Hotkey is already {gesture.ToDisplayString()}.");
+        }
+
+        if (UsedBySnippet?.Invoke(gesture) is { } label)
+        {
+            return new HotkeyChangeResult(false, UiText.ShortcutUsedBySnippet(gesture.ToDisplayString(), label));
         }
 
         var spareId = _activeId == 1 ? 2 : 1;

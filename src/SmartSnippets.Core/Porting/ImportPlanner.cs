@@ -1,9 +1,11 @@
 using SmartSnippets.Core.Domain;
+using SmartSnippets.Core.Settings;
 
 namespace SmartSnippets.Core.Porting;
 
-public sealed record PlannedSnippet(string Text, string Label, bool IsLabelCustom, string? FolderKey, IReadOnlyList<string> Tags, ImportStats? Stats);
-public sealed record ImportPlan(IReadOnlyList<PlannedSnippet> Snippets, IReadOnlyList<string> NewFolderNames, IReadOnlyDictionary<string, long> ExistingFolderIds, int SkippedDuplicates, int Rejected);
+public sealed record PlannedSnippet(string Text, string Label, bool IsLabelCustom, string? FolderKey, IReadOnlyList<string> Tags, ImportStats? Stats,
+    HotkeyGesture? Shortcut = null);
+public sealed record ImportPlan(IReadOnlyList<PlannedSnippet> Snippets, IReadOnlyList<string> NewFolderNames, IReadOnlyDictionary<string, long> ExistingFolderIds, int SkippedDuplicates, int Rejected, int ShortcutsDropped = 0);
 
 internal readonly record struct FullRowKey(string Text, string Label, string FolderKey, string[] Tags);
 
@@ -55,7 +57,8 @@ public static class ImportPlanner
             if (FolderNameRules.Validate(name) is null) EnsureFolder(name, FolderNameRules.Key(name));
 
         var snippets = new List<PlannedSnippet>();
-        int duplicates = 0, rejected = 0;
+        int duplicates = 0, rejected = 0, dropped = 0;
+        var shortcuts = existing.Where(s => s.Shortcut is not null).Select(s => s.Shortcut!.Value).ToHashSet();
         foreach (var candidate in batch.Candidates)
         {
             var tags = TagList.Parse(string.Join(',', candidate.Tags));
@@ -67,8 +70,12 @@ public static class ImportPlanner
             bool added = batch.Dedupe == DedupeMode.TextOnly ? textKeys.Add(textKey) : rowKeys.Add(new(textKey, label, folderKey ?? "", tags.ToArray()));
             if (!added) { duplicates++; continue; }
             if (folderKey is not null) EnsureFolder(candidate.FolderName!, folderKey);
-            snippets.Add(new(candidate.Text, label, custom, folderKey, tags, candidate.Stats));
+            var shortcut = candidate.Shortcut;
+            if (shortcut is { } wanted && (batch.CanAssignShortcut?.Invoke(wanted) == false || !shortcuts.Add(wanted)))
+                shortcut = null;
+            if (candidate.ShortcutInvalid || (candidate.Shortcut is not null && shortcut is null)) dropped++;
+            snippets.Add(new(candidate.Text, label, custom, folderKey, tags, candidate.Stats, shortcut));
         }
-        return new(snippets, newNames.Values.ToArray(), usedExisting, duplicates, rejected);
+        return new(snippets, newNames.Values.ToArray(), usedExisting, duplicates, rejected, dropped);
     }
 }

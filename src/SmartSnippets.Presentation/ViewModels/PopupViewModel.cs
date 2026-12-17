@@ -50,8 +50,10 @@ public sealed partial class PopupViewModel : ObservableObject, IDisposable
 
     public PopupViewModel(ISnippetStore store, ISettingsStore settingsStore, AppSettings initial,
         IInsertionService insertion, IClipboardService clipboard, IElevation elevation,
-        IPopupHost host, IDialogService editorDialogs, INotifier notices, Action? requestExit = null, ITextSizeService? textSize = null, Action<Action>? schedule = null, SortPreference? sortPreference = null)
+        IPopupHost host, IDialogService editorDialogs, INotifier notices, Action? requestExit = null, ITextSizeService? textSize = null, Action<Action>? schedule = null, SortPreference? sortPreference = null,
+        ISnippetShortcuts? shortcuts = null)
     {
+        _shortcuts = shortcuts;
         _store = store; _settings = settingsStore; _insertion = insertion; _clipboard = clipboard;
         _elevation = elevation; _host = host; _dialogs = editorDialogs; _notices = notices; _requestExit = requestExit; _textSize = textSize;
         _schedule = schedule ?? (action => action());
@@ -61,6 +63,7 @@ public sealed partial class PopupViewModel : ObservableObject, IDisposable
         _store.Changed += OnStoreChanged;
     }
 
+    private readonly ISnippetShortcuts? _shortcuts;
     public InsertionTarget? Target { get; private set; }
     public bool IsPreview { get; private set; }
     public PopupOpenMode OpenPreview()
@@ -188,7 +191,7 @@ public sealed partial class PopupViewModel : ObservableObject, IDisposable
             v.Snippet.Id, v.Snippet.Label, string.Empty,
             IsFolderLayout ? string.Empty : v.FolderName ?? string.Empty,
             v.Snippet.Tags.ElementAtOrDefault(0) ?? string.Empty, v.Snippet.Tags.ElementAtOrDefault(1) ?? string.Empty, string.Empty)
-            { TextSize = _textSize, ContentText = SnippetDisplayPolicy.Content(v.Snippet), IsPassword = v.Snippet.IsPassword, TagsDisplay = string.Join(" ", v.Snippet.Tags.Select(tag => "#" + tag)) });
+            { TextSize = _textSize, ContentText = SnippetDisplayPolicy.Content(v.Snippet), IsPassword = v.Snippet.IsPassword, ShortcutText = v.Snippet.Shortcut?.ToDisplayString() ?? string.Empty, TagsDisplay = string.Join(" ", v.Snippet.Tags.Select(tag => "#" + tag)) });
     }
     private void Refresh(long? keep)
     {
@@ -301,7 +304,7 @@ public sealed partial class PopupViewModel : ObservableObject, IDisposable
         if (IsEditorOpen || IsInserting || IsConfirmingClipboardLoss) return;
         _editorQuery = Query; _editorSelection = SelectedId;
         _editorWasNew = snippetId is null;
-        Editor = new SnippetEditorViewModel(_store, _dialogs, snippetId, IsPreview ? null : _clipboard);
+        Editor = new SnippetEditorViewModel(_store, _dialogs, snippetId, IsPreview ? null : _clipboard, shortcuts: _shortcuts);
         Editor.Saved += OnEditorSaved;
         OnPropertyChanged(nameof(EditorTitle)); OnPropertyChanged(nameof(EditorTargetLine));
         _host.Focus(PopupFocusTarget.Editor);

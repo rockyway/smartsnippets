@@ -33,7 +33,7 @@ public sealed class ActionConsumerTests
     {
         "Content", "ContentText", "DisplayText", "FolderName", "FontSize", "Glyph", "IsChecked", "IsEnabled", "IsOn", "IsOpen",
         "Item", "ItemsSource", "Label", "Message", "OffContent", "OnContent", "PlaceholderText", "SelectedIndex", "SelectedItem",
-        "Severity", "TagsDisplay", "Text", "TextSize", "ToolTipService.ToolTip", "Value", "ViewModel", "Visibility"
+        "Severity", "TagsDisplay", "ShortcutText", "Text", "TextSize", "ToolTipService.ToolTip", "Value", "ViewModel", "Visibility"
     };
     private static readonly HashSet<string> EventAttributes = new(StringComparer.Ordinal)
     {
