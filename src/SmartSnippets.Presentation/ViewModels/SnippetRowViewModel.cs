@@ -15,6 +15,7 @@ public sealed partial record SnippetRowViewModel(long Id, string Label, string P
     public string FolderName { get; init; } = string.Empty;
     public string TagsDisplay { get; init; } = string.Empty;
     public bool IsPassword { get; init; }
+    public string ShortcutText { get; init; } = string.Empty;
     public string ContentText { get; init; } = string.Empty;
     public bool HasFolder => FolderName.Length != 0;
     public string Details => string.Join(" ", new[] { FolderName, TagsDisplay }.Where(s => !string.IsNullOrEmpty(s)));
@@ -24,13 +25,13 @@ public sealed partial record SnippetRowViewModel(long Id, string Label, string P
     /// inserting without changing content does not rebuild the list.
     /// </summary>
     public bool Equals(SnippetRowViewModel? other) => other is not null
-        && IsPassword == other.IsPassword && Id == other.Id && Label == other.Label && FolderName == other.FolderName && TagsDisplay == other.TagsDisplay
+        && IsPassword == other.IsPassword && Id == other.Id && Label == other.Label && FolderName == other.FolderName && TagsDisplay == other.TagsDisplay && ShortcutText == other.ShortcutText
         && string.Equals(ContentText, other.ContentText, StringComparison.Ordinal);
 
-    public override int GetHashCode() => HashCode.Combine(Id, Label, FolderName, TagsDisplay, ContentText, IsPassword);
+    public override int GetHashCode() => HashCode.Combine(Id, Label, FolderName, TagsDisplay, ContentText, IsPassword, ShortcutText);
 
     // Narrator gets the same label and metadata as the visible row, not snippet text.
-    public override string ToString() => string.Join(", ", new[] { Label, FolderName, TagsDisplay }.Where(s => !string.IsNullOrEmpty(s)));
+    public override string ToString() => string.Join(", ", new[] { Label, ShortcutText, FolderName, TagsDisplay }.Where(s => !string.IsNullOrEmpty(s)));
 
     public static SnippetRowViewModel From(SnippetView view, ITextSizeService? textSize = null) => new(
         view.Snippet.Id,
@@ -41,6 +42,7 @@ public sealed partial record SnippetRowViewModel(long Id, string Label, string P
             TextSize = textSize,
             ContentText = SnippetDisplayPolicy.Content(view.Snippet),
             IsPassword = view.Snippet.IsPassword,
+            ShortcutText = view.Snippet.Shortcut?.ToDisplayString() ?? string.Empty,
             FolderName = view.FolderName ?? string.Empty,
             TagsDisplay = string.Join(" ", view.Snippet.Tags.Select(tag => "#" + tag)),
         };

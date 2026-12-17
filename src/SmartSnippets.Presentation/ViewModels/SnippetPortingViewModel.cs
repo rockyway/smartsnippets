@@ -12,12 +12,13 @@ namespace SmartSnippets.Presentation.ViewModels;
 public sealed partial class SnippetPortingViewModel : ObservableObject
 {
     private readonly ISnippetStore _store;
+    private readonly ISnippetShortcuts? _shortcuts;
     private readonly IDialogService _dialogs;
     private readonly ISnippetFileService? _files;
     private readonly TimeProvider _time;
     private readonly PortingWorkers _workers;
-    public SnippetPortingViewModel(ISnippetStore store, IDialogService dialogs, ISnippetFileService? files, TimeProvider? time = null, PortingWorkers? workers = null)
-    { _store = store; _dialogs = dialogs; _files = files; _time = time ?? TimeProvider.System; _workers = workers ?? PortingWorkers.Default; }
+    public SnippetPortingViewModel(ISnippetStore store, IDialogService dialogs, ISnippetFileService? files, TimeProvider? time = null, PortingWorkers? workers = null, ISnippetShortcuts? shortcuts = null)
+    { _shortcuts = shortcuts; _store = store; _dialogs = dialogs; _files = files; _time = time ?? TimeProvider.System; _workers = workers ?? PortingWorkers.Default; }
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
@@ -58,7 +59,8 @@ public sealed partial class SnippetPortingViewModel : ObservableObject
             if (parsed.Failure is { } failure) return await Refuse(failure);
             stage = "in_commit";
             stopwatch.Restart();
-            var summary = SnippetImport.Commit(parsed.Parsed!, _store);
+            var summary = SnippetImport.Commit(parsed.Parsed!, _store,
+                _shortcuts is null ? null : gesture => _shortcuts.Validate(gesture, null) is null);
             long commitMs = stopwatch.ElapsedMilliseconds;
             stage = "after_commit";
             outcome = new(summary, null);

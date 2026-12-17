@@ -122,6 +122,7 @@ namespace Microsoft.UI.Xaml
                     ((Input.RightTappedEventHandler)entry.Handler)(sender, args);
         }
     }
+    public record struct Thickness(double Left, double Top, double Right, double Bottom);
     public class FrameworkElement : UIElement
     {
         public string Name { get; set; } = "";
@@ -132,6 +133,7 @@ namespace Microsoft.UI.Xaml
         public bool IsTabStop { get; set; }
         public double ActualWidth { get; set; } = 1000;
         public double ActualHeight { get; set; } = 700;
+        public Thickness Margin { get; set; }
         public double Width { get; set; }
         public double Height { get; set; }
         public double MaxWidth { get; set; }
@@ -210,6 +212,8 @@ namespace Microsoft.UI.Xaml.Controls
     {
         protected virtual void OnPointerPressed(Input.PointerRoutedEventArgs e) { }
         protected virtual void OnLostFocus(RoutedEventArgs e) { }
+        protected virtual void OnGotFocus(RoutedEventArgs e) { }
+        protected virtual void OnPointerReleased(Input.PointerRoutedEventArgs e) { }
         protected virtual void OnKeyDown(Input.KeyRoutedEventArgs e) { }
         protected virtual void OnKeyUp(Input.KeyRoutedEventArgs e) { }
     }
@@ -322,7 +326,7 @@ namespace Microsoft.UI.Xaml.Controls
 namespace Microsoft.UI.Xaml.Controls.Primitives
 {
     public class ButtonBase : Controls.Control { }
-    public class SelectorItem : Controls.Control { public object? Content { get; set; } }
+    public class SelectorItem : Controls.Control { public object? Content { get; set; } public bool IsSelected { get; set; } public object? ContentTemplateRoot { get; set; } }
     public class RangeBase : Controls.Control { }
     public enum FlyoutPlacementMode { Bottom }
     public enum FlyoutShowMode { Transient }

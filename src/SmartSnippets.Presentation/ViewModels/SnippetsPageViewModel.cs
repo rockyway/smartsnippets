@@ -26,6 +26,8 @@ public sealed partial class SnippetsPageViewModel : ObservableObject, IGuardedPa
     private int _suppressListSelection;
     private bool _disposed;
 
+    private readonly ISnippetShortcuts? _shortcuts;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEditor))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
@@ -40,15 +42,17 @@ public sealed partial class SnippetsPageViewModel : ObservableObject, IGuardedPa
         ITextSizeService? textSize = null,
         Func<long, Task>? insertRow = null,
         Func<bool>? canInsertRow = null,
-        SortPreference? sortPreference = null)
+        SortPreference? sortPreference = null,
+        ISnippetShortcuts? shortcuts = null)
     {
+        _shortcuts = shortcuts;
         _store = store;
         _dialogs = dialogs;
         _clipboard = clipboard;
         _time = time;
         _insertRow = insertRow;
         _canInsertRow = canInsertRow;
-        Porting = new SnippetPortingViewModel(store, dialogs, files, time);
+        Porting = new SnippetPortingViewModel(store, dialogs, files, time, shortcuts: shortcuts);
         List = new SnippetListViewModel(store, textSize, sortPreference);
         List.PropertyChanged += OnListPropertyChanged;
         List.Rebuilt += OnListRebuilt;
@@ -263,7 +267,7 @@ public sealed partial class SnippetsPageViewModel : ObservableObject, IGuardedPa
         }
     }
 
-    private SnippetEditorViewModel NewEditorFor(long? id) => new(_store, _dialogs, id, _clipboard, _time);
+    private SnippetEditorViewModel NewEditorFor(long? id) => new(_store, _dialogs, id, _clipboard, _time, _shortcuts);
 
     private void SetEditor(SnippetEditorViewModel? editor)
     {

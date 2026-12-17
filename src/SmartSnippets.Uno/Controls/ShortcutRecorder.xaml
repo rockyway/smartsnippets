@@ -8,6 +8,7 @@
     MinWidth="220"
     HorizontalAlignment="Left"
     automation:AutomationProperties.Name="Shortcut, press keys">
+    <Grid>
     <Border
         MinHeight="32"
         Padding="10,5"
@@ -20,4 +21,13 @@
             VerticalAlignment="Center"
             TextTrimming="CharacterEllipsis" />
     </Border>
+    <!-- Listening state: accent ring while the recorder has focus. -->
+    <Border
+        x:Name="ActiveRing"
+        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+        BorderThickness="2"
+        CornerRadius="{ThemeResource ControlCornerRadius}"
+        IsHitTestVisible="False"
+        Visibility="Collapsed" />
+    </Grid>
 </UserControl>

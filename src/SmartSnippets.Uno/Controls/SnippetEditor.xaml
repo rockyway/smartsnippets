@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:automation="using:Microsoft.UI.Xaml.Automation"
+    xmlns:controls="using:SmartSnippets.Uno.Controls"
     xmlns:vm="using:SmartSnippets.Presentation.ViewModels"
     Loaded="OnEditorLoaded"
     Unloaded="OnEditorUnloaded">
@@ -112,16 +113,63 @@
                         automation:AutomationProperties.LiveSetting="Assertive" />
                 </StackPanel>
 
+                <!-- Shortcut -->
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{x:Bind ShortcutLabel}" />
+                        <FontIcon VerticalAlignment="Center"
+                                  FontSize="14"
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  Glyph="&#xE946;"
+                                  ToolTipService.ToolTip="{x:Bind ShortcutHintText}"
+                                  automation:AutomationProperties.Name="Shortcut details" />
+                    </StackPanel>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <controls:ShortcutRecorder
+                            x:Name="ShortcutBox"
+                            Width="260"
+                            automation:AutomationProperties.HelpText="{x:Bind ShortcutHintText}"
+                            DisplayText="{x:Bind ViewModel.ShortcutDisplay, Mode=OneWay}"
+                            GestureCaptured="OnShortcutCaptured"
+                            Cleared="OnShortcutCleared"
+                            GotFocus="OnShortcutGotFocus"
+                            LostFocus="OnShortcutLostFocus"
+                            automation:AutomationProperties.Name="Snippet shortcut" />
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Click="OnShortcutClear"
+                            Content="{x:Bind ShortcutClearText}"
+                            Visibility="{x:Bind Show(ViewModel.HasShortcut), Mode=OneWay}"
+                            automation:AutomationProperties.Name="Clear shortcut" />
+                    </Grid>
+                    <TextBlock
+                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                        Text="{x:Bind ViewModel.ShortcutWarning, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind Show(ViewModel.ShowShortcutInactive), Mode=OneWay}" />
+                    <TextBlock
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        Text="{x:Bind ViewModel.ShortcutError, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind HasText(ViewModel.ShortcutError), Mode=OneWay}"
+                        automation:AutomationProperties.LiveSetting="Assertive" />
+                </StackPanel>
+
                 <!-- Folder -->
                 <StackPanel Spacing="4">
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ComboBox
                             Grid.Column="0"
-                            HorizontalAlignment="Stretch"
+                            Width="260"
                             Header="Folder"
                             ItemsSource="{x:Bind ViewModel.FolderChoices, Mode=OneWay}"
                             SelectedItem="{x:Bind ViewModel.SelectedFolder, Mode=OneWay}"

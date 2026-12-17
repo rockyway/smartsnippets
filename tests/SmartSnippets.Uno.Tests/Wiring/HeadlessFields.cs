@@ -32,6 +32,7 @@ private void InitializeComponent() { }
 namespace SmartSnippets.Uno.Controls { public sealed partial class ShortcutRecorder {
 private SmartSnippets.Uno.Tests.Wiring.HeadlessBindings Bindings { get; } = new();
 internal TextBlock DisplayBlock { get; } = new();
+internal Border ActiveRing { get; } = new();
 private void InitializeComponent() { }
 } }
 namespace SmartSnippets.Uno.Controls { public sealed partial class SnippetEditor {
@@ -42,6 +43,8 @@ internal CheckBox PasswordCheckBox { get; } = new();
 internal TextBox MultilinePasswordMask { get; } = new();
 internal TextBlock PasswordInputHint { get; } = new();
 internal TextBox NewFolderBox { get; } = new();
+internal ShortcutRecorder ShortcutBox { get; } = new();
+
 private void InitializeComponent()
 {
     SnippetTextBox.TextChanged += OnTextInput;
@@ -53,6 +56,7 @@ private SmartSnippets.Uno.Tests.Wiring.HeadlessBindings Bindings { get; } = new(
 internal TextBlock LabelText { get; } = new();
 internal TextBlock FolderText { get; } = new();
 internal TextBlock TagsText { get; } = new();
+internal Border MenuMarker { get; } = new();
 private void InitializeComponent() { }
 } }
 namespace SmartSnippets.Uno.Pages { public sealed partial class FoldersPage {

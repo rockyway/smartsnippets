@@ -174,8 +174,8 @@ public class PasswordSnippetPersistenceTests
         using var db = new TempDatabase();
         new Migrator(db.Factory, Migrations.All.Take(2).ToList()).MigrateToLatest();
         db.Exec("INSERT INTO snippets (text, label, label_is_custom, tags, created_at, updated_at, last_used_at, usage_count) VALUES (' exact body ', 'manual', 1, 'tag', 100, 200, 300, 4)");
-        Assert.Equal(3, new Migrator(db.Factory).MigrateToLatest());
-        Assert.Equal(3L, db.Scalar("SELECT version FROM schema_version"));
+        Assert.Equal(4, new Migrator(db.Factory).MigrateToLatest());
+        Assert.Equal(4L, db.Scalar("SELECT version FROM schema_version"));
         Assert.Equal(0L, db.Scalar("SELECT is_password FROM snippets"));
         var row = Assert.Single(new SnippetRepository(db.Factory).LoadAll());
         Assert.False(row.IsPassword);
