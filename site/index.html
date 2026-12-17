@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Snippets — paste the text you type every day</title>
+<meta name="description" content="A fast, local-first snippet manager for Windows. One shortcut opens a searchable popup; the snippet lands in the window you were typing in, and your clipboard comes back untouched.">
+<link rel="icon" href="assets/icon.png">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b35; --text: #e8eaef; --muted: #9aa3b2;
+    --accent: #60cdff; --accent-ink: #00121c;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); text-decoration: none; }
+  .brand img { width: 28px; height: 28px; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  nav a:hover { color: var(--text); }
+
+  .hero { padding: 56px 0 32px; text-align: center; }
+  .hero h1 { font: 600 clamp(36px, 5.5vw, 60px)/1.08 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: -0.02em; margin: 0 auto 18px; max-width: 15em; }
+  .hero p { color: var(--muted); font-size: 20px; max-width: 36em; margin: 0 auto 30px; }
+  .cta { display: inline-flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { border: 1px solid var(--line); color: var(--text); }
+  .btn:hover { filter: brightness(1.08); }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
+  kbd { font: 600 0.85em "Segoe UI", system-ui, sans-serif; border: 1px solid #4a5160; border-bottom-width: 2px;
+    border-radius: 5px; padding: 1px 6px; background: #1d212a; white-space: nowrap; }
+
+  .shot { margin: 44px auto 0; max-width: 1000px; }
+  .shot img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line);
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,.7); }
+
+  section { padding: 72px 0; }
+  h2 { font: 600 32px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.01em; margin: 0 0 12px; }
+  .lead { color: var(--muted); max-width: 40em; margin: 0 0 36px; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .split img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+  .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  .steps li { counter-increment: s; padding-left: 44px; position: relative; margin-bottom: 18px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--panel); border: 1px solid var(--line); text-align: center; line-height: 27px; font-size: 14px; color: var(--accent); }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .privacy { background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .privacy ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  .privacy li { margin-bottom: 8px; }
+  .privacy strong { color: var(--text); }
+
+  .final { text-align: center; }
+  footer { color: var(--muted); font-size: 14px; padding: 32px 0 48px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  @media (max-width: 820px) {
+    .split, .grid { grid-template-columns: 1fr; }
+    nav { display: none; }
+    section { padding: 52px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#"><img src="assets/icon.png" alt="">Smart Snippets</a>
+    <nav><a href="#how">How it works</a><a href="#features">Features</a><a href="#privacy">Privacy</a>
+      <a href="https://github.com/rockyway/smartsnippets">GitHub</a></nav>
+  </header>
+
+  <div class="hero">
+    <h1>Stop retyping the same text.</h1>
+    <p>Smart Snippets keeps your replies, signatures, commands and addresses one shortcut away, and pastes them
+      straight into the app you were typing in. Your clipboard comes back untouched.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/rockyway/smartsnippets/releases/latest">Download for Windows</a>
+      <a class="btn ghost" href="https://github.com/rockyway/smartsnippets">View on GitHub</a>
+    </div>
+    <div class="fine">Windows 10 (1809+) and 11, x64 · Signed installer, no administrator prompt · Updates itself</div>
+    <div class="shot"><img src="assets/screenshot-main.png" width="1488" height="893"
+      alt="Smart Snippets main window listing snippets with folders, tags and keyboard shortcuts"></div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap split">
+    <div>
+      <h2>One shortcut, then keep typing</h2>
+      <p class="lead">No window switching, no copy and paste.</p>
+      <ol class="steps">
+        <li>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> anywhere. The popup opens on the monitor you're using.</li>
+        <li>Type a few letters. Search covers labels, text, folders and tags.</li>
+        <li>Press <kbd>Enter</kbd>. The snippet lands in the window you were in, and your clipboard is put back as it was.</li>
+      </ol>
+    </div>
+    <img src="assets/screenshot-popup.png" width="960" height="720" loading="lazy"
+      alt="The Smart Snippets popup with a search box and a list of snippets">
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Small tool, sharp edges</h2>
+    <p class="lead">Everything you need to reuse text quickly, and nothing that gets in the way.</p>
+    <div class="grid">
+      <div class="card"><h3>Shortcut per snippet</h3><p>Give a snippet its own key combination, like <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> for your signature. It pastes without opening any window.</p></div>
+      <div class="card"><h3>Pastes where you were</h3><p>The target window is captured before the popup opens and checked again before pasting, so text never lands in the wrong place.</p></div>
+      <div class="card"><h3>Clipboard restored</h3><p>Whatever you had copied is still there afterwards. If it can't be preserved, nothing is pasted.</p></div>
+      <div class="card"><h3>Folders and tags</h3><p>Group snippets by project or purpose, and sort by last used, most used, created or updated.</p></div>
+      <div class="card"><h3>Password snippets</h3><p>Content is encrypted with your Windows account and masked in every list and preview.</p></div>
+      <div class="card"><h3>Import and export</h3><p>Move your library between PCs as JSON. Password snippets are never exported.</p></div>
+      <div class="card"><h3>Lives in the tray</h3><p>Starts with Windows if you want, and stays out of the way until you need it.</p></div>
+      <div class="card"><h3>Fast and native</h3><p>Built with .NET Native AOT and the Windows App SDK. It starts quickly and stays light on memory.</p></div>
+      <div class="card"><h3>Light and dark</h3><p>Follows your Windows theme or your own choice, with adjustable text size.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy" class="privacy">
+  <div class="wrap">
+    <h2>Your snippets stay on your PC</h2>
+    <p class="lead">No account, no cloud, no tracking.</p>
+    <ul>
+      <li><strong>Local storage.</strong> Snippets and settings live in a SQLite database in your Windows profile.</li>
+      <li><strong>One network request.</strong> The installed app checks GitHub for updates. It sends no snippets or personal data, and you can turn it off in Settings.</li>
+      <li><strong>Signed builds.</strong> The installer and the app are code-signed by PMT Labs LLC.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Get Smart Snippets</h2>
+    <p class="lead" style="margin: 0 auto 28px">Download the installer from the latest release. A portable zip is there too.</p>
+    <a class="btn primary" href="https://github.com/rockyway/smartsnippets/releases/latest">Download for Windows</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 PMT Labs LLC</span>
+    <span><a href="https://github.com/rockyway/smartsnippets/releases">Release notes</a> ·
+      <a href="https://github.com/rockyway/smartsnippets/blob/main/docs/guides/001-install-and-release.md">Install guide</a></span>
+  </div>
+</footer>
+</body>
+</html>
