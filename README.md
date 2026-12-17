@@ -1,6 +1,14 @@
 # Smart Snippets
 
-A local-first Windows snippet manager: global shortcut, searchable popup, exact-target paste with clipboard restoration, folders, Copy, JSON import/export, tray and start with Windows.
+A local-first Windows snippet manager: global shortcut, searchable popup, exact-target paste with clipboard restoration, per-snippet shortcuts, folders, Copy, JSON import/export, tray and start with Windows.
+
+**[Download the latest release](https://github.com/rockyway/smartsnippets/releases/latest)** · [Website](https://rockyway.github.io/smartsnippets/)
+
+![Smart Snippets main window with folders, tags and per-snippet shortcuts](site/assets/screenshot-main.png)
+
+Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> anywhere to open the popup, search, and press <kbd>Enter</kbd>: the snippet is pasted into the window you were typing in and your clipboard is restored.
+
+<img src="site/assets/screenshot-popup.png" width="640" alt="The Smart Snippets popup with search and snippet list">
 
 The official application is **`src/SmartSnippets.Uno`**, using Uno SDK tooling with native Windows App SDK rendering. It is .NET 10, unpackaged, self-contained Windows x64 and Native AOT. Core and Presentation are shared libraries; macOS/mobile are not shipping targets.
 
