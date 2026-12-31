@@ -70,7 +70,8 @@ public sealed class InsertionService(
                         {
                             ct.ThrowIfCancellationRequested();
                             attempts++;
-                            try { swap = dispatcher.TrySwapClipboard(text, options.AllowClipboardLoss); }
+                            // Always paste: whatever can be saved is restored afterwards, the rest is given up (user, 2026-12-31).
+                            try { swap = dispatcher.TrySwapClipboard(text, allowIncomplete: true); }
                             catch (ClipboardSwapException ex)
                             {
                                 AppLog.Info("clipboard_swap_exception", $"kind={ex.InnerException?.GetType().Name ?? ex.GetType().Name}");

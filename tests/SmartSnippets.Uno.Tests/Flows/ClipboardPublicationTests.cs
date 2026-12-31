@@ -67,6 +67,16 @@ public sealed class ClipboardPublicationTests
         Assert.Null(clipboard.Seal()); Assert.Equal(new[] { "close", "open" }, clipboard.Trace);
     }
 
+    [Theory]
+    [InlineData(3, true, 2)]
+    [InlineData(9, false, 4)]
+    public void BrieflyContendedOpen_IsRetriedWithinABound(int succeedsOn, bool expected, int waits)
+    {
+        int opens = 0, waited = 0;
+        Assert.Equal(expected, ClipboardPublication.OpenWithRetry(() => ++opens == succeedsOn, 5, () => waited++));
+        Assert.Equal(waits, waited);
+    }
+
     [Fact]
     public void MaterializationFailure_ClosesAndRefusesPublication()
     {
