@@ -243,6 +243,19 @@ public sealed class DesktopHostFlowTests
     [Theory]
     [InlineData(RestoreStatus.ClipboardChanged)]
     [InlineData(RestoreStatus.Partial)]
+    public Task SettledRestore_KeepsAdmissionOpenForTheNextInsertion(RestoreStatus restore) => HostThread.RunAsync(async () =>
+    {
+        var (f, native, _, id) = await Start(); using var fixture = f;
+        native.Restore = restore;
+        await f.Host.InjectSnippetAsync(id);
+        Assert.Equal(1, native.Sends); Assert.True(f.Host.Gate.IsIdle); Assert.True(f.Host.Gate.IsAvailable);
+        await f.Host.InjectSnippetAsync(id);
+        Assert.Equal(2, native.Sends);
+        Assert.Equal(2, Assert.Single(f.Host.Store.Snippets).Snippet.UsageCount);
+    });
+
+    [Theory]
+    [InlineData(RestoreStatus.Busy)]
     [InlineData(RestoreStatus.Failed)]
     public Task UnsettledSnapshot_BlocksAllAdmissionAndRefreshesCommandsUntilOwnedDrainSettles(RestoreStatus restore) => HostThread.RunAsync(async () =>
     {
@@ -434,7 +447,7 @@ public sealed class DesktopHostFlowTests
     public Task DisposeDuringFailedOwnedDrain_CannotCancelShutdownOrReenableAfterBothContinuations() => HostThread.RunAsync(async () =>
     {
         var (f, native, _, _) = await Start(); using var fixture = f;
-        Assert.True(f.Host.ShowCapturedPopup()); native.Restore = RestoreStatus.ClipboardChanged;
+        Assert.True(f.Host.ShowCapturedPopup()); native.Restore = RestoreStatus.Failed;
         await f.Host.Popup.InsertSelectedAsync(); native.RecoveryPause = new();
         var exit = f.Host.ExitAsync(); await native.RecoveryEntered.Task;
         f.Host.Dispose(); native.RecoveryPause.SetResult(false);
