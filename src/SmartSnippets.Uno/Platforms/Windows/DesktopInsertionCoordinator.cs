@@ -206,7 +206,9 @@ internal sealed class DesktopInsertionCoordinator : IClipboardService, IInsertio
     {
         if (!_snapshots.Contains(snapshot)) return RestoreStatus.Failed;
         var result = Operations.TryRestoreClipboard(snapshot);
-        if (result == RestoreStatus.Restored) _snapshots.Remove(snapshot);
+        // Changed: another app owns the clipboard now. Partial: everything restorable is already back.
+        // Neither leaves anything to recover, so they must not block the next insertion.
+        if (result is RestoreStatus.Restored or RestoreStatus.ClipboardChanged or RestoreStatus.Partial) _snapshots.Remove(snapshot);
         NotifyAvailabilityChanged();
         return result;
     }

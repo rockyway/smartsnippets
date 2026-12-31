@@ -15,6 +15,8 @@ namespace SmartSnippets.Uno.Services;
 internal sealed partial class ClipboardPasteDispatcher(HWND clipboardOwner) : IPasteDispatcher
 {
     private const int FocusTimeoutMs = 500;
+    private const int ReopenAttempts = 15;
+    private const int ReopenDelayMs = 10;
     private const long SnapshotLimit = 64L * 1024 * 1024;
     private const uint EnhancedMetafile = 14;
     private const string TransactionFormat = "SmartSnippets.UnoCandidate019.PasteTransaction";
@@ -106,7 +108,8 @@ internal sealed partial class ClipboardPasteDispatcher(HWND clipboardOwner) : IP
                 {
                     var beforeClose = GetClipboardSequenceNumber();
                     snapshot.Sequence = ClipboardPublication.CloseAndCapture(
-                        () => PInvoke.CloseClipboard(), () => PInvoke.OpenClipboard(clipboardOwner),
+                        () => PInvoke.CloseClipboard(),
+                        () => ClipboardPublication.OpenWithRetry(() => PInvoke.OpenClipboard(clipboardOwner), ReopenAttempts, () => Thread.Sleep(ReopenDelayMs)),
                         () => RecognizesPublication(snapshot), MaterializeTextFormats,
                         GetClipboardSequenceNumber, () => PInvoke.CloseClipboard());
                     AppLog.Info("clipboard_publication", $"confirmed={snapshot.Sequence.HasValue} sequence_before_close={beforeClose} sequence_confirmed={snapshot.Sequence.GetValueOrDefault()}");

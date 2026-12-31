@@ -6,6 +6,17 @@ internal static class ClipboardPublication
     internal static bool CanRestore(uint? confirmed, uint current, bool sameOwner) =>
         confirmed is { } expected && expected != 0 && current == expected && sameOwner;
 
+    /// <summary>Another process (clipboard history, a manager) often holds the clipboard briefly right after a write.</summary>
+    internal static bool OpenWithRetry(Func<bool> open, int attempts, Action wait)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            if (open()) return true;
+            if (attempt >= attempts) return false;
+            wait();
+        }
+    }
+
     internal static uint? CloseAndCapture(Func<bool> closeWrite, Func<bool> openRead,
         Func<bool> recognizable, Func<bool> materialize, Func<uint> sequence, Action closeRead)
     {

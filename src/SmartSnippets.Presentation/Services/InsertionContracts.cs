@@ -7,7 +7,7 @@ public enum InsertionOutcome
 {
     Inserted,              // dispatched; usage counted; Message empty, or a notice (e.g. clipboard not fully restored)
     TargetClosed, TargetElevated, FocusFailed, ClipboardBusy, PasteFailed, Busy, SnippetMissing, // not dispatched; nothing changed
-    ClipboardNotPreserved, // not dispatched; clipboard untouched; caller may retry with AllowClipboardLoss
+    ClipboardNotPreserved, // not dispatched; clipboard untouched; only if an adapter refuses although incomplete snapshots are allowed
     MaybePasted,           // uncertain dispatch; no usage; do not offer retry
     CopiedForManualPaste,  // AllowClipboardLoss path could not re-target; snippet left on clipboard; no usage
 }
@@ -17,6 +17,7 @@ public sealed record InsertionResult(InsertionOutcome Outcome, string Message)
     public bool Succeeded => Outcome == InsertionOutcome.Inserted;
 }
 
+/// <summary>AllowClipboardLoss leaves the snippet on the clipboard when the target cannot be reached. An unsaveable clipboard never blocks a paste.</summary>
 public readonly record struct InsertionOptions(bool AllowClipboardLoss);
 
 public interface IInsertionService

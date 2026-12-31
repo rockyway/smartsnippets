@@ -51,7 +51,7 @@ public sealed class InsertionServiceIntegrationTests : IDisposable
         var dispatcher = new FakePasteDispatcher(calls);
         if (expected == InsertionOutcome.PasteFailed) dispatcher.Dispatch = DispatchState.NotDispatched;
         if (expected == InsertionOutcome.MaybePasted) dispatcher.Dispatch = DispatchState.Uncertain;
-        if (expected == InsertionOutcome.ClipboardNotPreserved) dispatcher.Unsaved = 1;
+        if (expected == InsertionOutcome.ClipboardNotPreserved) dispatcher.Swaps.Enqueue(SwapStatus.NotPreserved);
         if (expected == InsertionOutcome.CopiedForManualPaste) probe.Result = TargetCheck.Closed;
         var service = new InsertionService(store, probe, dispatcher, delay: (_, _) => Task.CompletedTask);
         var result = await service.InsertAsync(new(1, 2, 0, "app"), snippet.Id, new(expected == InsertionOutcome.CopiedForManualPaste));

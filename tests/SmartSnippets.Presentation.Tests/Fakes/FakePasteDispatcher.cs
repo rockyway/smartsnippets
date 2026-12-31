@@ -43,7 +43,7 @@ internal sealed class FakePasteDispatcher(List<string> calls) : IPasteDispatcher
         OnSwap?.Invoke();
         var status = Swaps.Count > 0 ? Swaps.Dequeue() : SwapStatus.Swapped;
         if (status == SwapStatus.Busy) return new(status, null);
-        if (Unsaved > 0 && !allowIncomplete) return new(SwapStatus.NotPreserved, null, Unsaved, CapExceeded);
+        if (status == SwapStatus.NotPreserved || (Unsaved > 0 && !allowIncomplete)) return new(SwapStatus.NotPreserved, null, Unsaved, CapExceeded);
         var formats = Clipboard.Take(Math.Max(0, Clipboard.Count - Unsaved)).ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
         var snapshot = new Snapshot(formats, Unsaved, CapExceeded);
         LastSnapshot = Pending = snapshot;

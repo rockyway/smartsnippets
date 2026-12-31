@@ -11,6 +11,8 @@
 written by the coordinator before either track starts).
 **Runs in parallel with:** 006 (popup). 006 consumes `IInsertionService`; 007 implements it.
 **Requirement brief confirmed:** 2026-10-28 (G1, "006–008 brief")
+**Superseded in part (2026-12-31, user):** an incomplete clipboard snapshot no longer stops the paste or
+asks "Paste anyway?". The snippet is always pasted, readable formats are restored and the rest is lost.
 
 > **API check (2026-10-28, at `4861b0e`):** every API this plan cites was opened at that commit
 > (§3). The T0 contract (§4.3.1) does not exist yet; the coordinator writes it in T0 as

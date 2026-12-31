@@ -109,35 +109,37 @@ public sealed class InsertionServiceTests
         }
     }
 
-    [Fact]
-    public async Task IncompleteSnapshot_DoesNotEmpty() { _dispatcher.Unsaved = 1; Assert.Equal(InsertionOutcome.ClipboardNotPreserved, (await Insert()).Outcome); Assert.False(_dispatcher.Emptied); Assert.False(_dispatcher.AllowIncomplete); Assert.DoesNotContain("send", _calls); }
-
-    [Fact]
-    public async Task OverCap_NotPreserved_NoEmptyClipboard()
-    {
-        _dispatcher.Unsaved = 1; _dispatcher.CapExceeded = true;
-        Assert.Equal(InsertionOutcome.ClipboardNotPreserved, (await Insert()).Outcome);
-        Assert.False(_dispatcher.Emptied);
-        Assert.DoesNotContain("send", _calls);
-    }
-
-    [Fact]
-    public async Task OverCap_LogsCapExceededWithoutClipboardMutation()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IncompleteSnapshot_StillPastesAndRestoresTheRest(bool capExceeded)
     {
         var directory = Path.Combine(Path.GetTempPath(), "ss-cap-log-" + Guid.NewGuid().ToString("N"));
         try
         {
             SmartSnippets.Core.Logging.AppLog.Initialize(directory);
-            _dispatcher.Unsaved = 1; _dispatcher.CapExceeded = true;
-            Assert.Equal(InsertionOutcome.ClipboardNotPreserved, (await Insert()).Outcome);
+            _dispatcher.Unsaved = 1; _dispatcher.CapExceeded = capExceeded;
+            var result = await Insert();
+            Assert.Equal(InsertionOutcome.Inserted, result.Outcome);
+            Assert.Empty(result.Message);
+            Assert.True(_dispatcher.AllowIncomplete);
+            Assert.Equal(1, _calls.Count(call => call == "send"));
+            Assert.Equal(new byte[] { 1, 2 }, _dispatcher.Clipboard["text"]);
+            Assert.False(_dispatcher.Clipboard.ContainsKey("image"));
+            Assert.Equal(1, Usage);
             var log = File.ReadAllText(Path.Combine(directory, "app.log"));
-            Assert.Contains("status=NotPreserved", log);
-            Assert.Contains("cap_exceeded=True", log);
-            Assert.False(_dispatcher.Emptied);
-            Assert.Equal(new byte[] { 6, 7, 8, 9 }, _dispatcher.Clipboard["image"]);
-            Assert.Equal(0, Usage);
+            Assert.Contains("status=Swapped", log);
+            Assert.Contains($"cap_exceeded={capExceeded}", log);
         }
         finally { SmartSnippets.Core.Logging.AppLog.Shutdown(); Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task NothingSaveable_StillPastes()
+    {
+        _dispatcher.Unsaved = _dispatcher.Clipboard.Count;
+        Assert.Equal(InsertionOutcome.Inserted, (await Insert()).Outcome);
+        Assert.Empty(_dispatcher.Clipboard);
     }
 
     [Fact]

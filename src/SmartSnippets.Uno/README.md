@@ -22,7 +22,7 @@ Ordinary startup normalizes an existing recognized startup command (including a 
 
 ## Lifecycle and safety
 
-`UnoAppHost` explicitly composes the real SQLite store and shared VMs on the UI thread. `DesktopInsertionCoordinator` retains single-flight admission, capture before show, exact target revalidation, clipboard ownership/recovery, preview refusal and success-only usage. All Copy consumers share admission and do not credit usage. Explicit clipboard-loss consent remains available through the popup's Paste anyway action.
+`UnoAppHost` explicitly composes the real SQLite store and shared VMs on the UI thread. `DesktopInsertionCoordinator` retains single-flight admission, capture before show, exact target revalidation, clipboard ownership/recovery, preview refusal and success-only usage. All Copy consumers share admission and do not credit usage. A clipboard that can't be fully saved never blocks a paste: the readable formats are restored afterwards and the rest is lost.
 
 Settings, tray and the elevated-target footer use coordinated administrator restart. Recovery, tracked operations and dirty main/popup Save–Discard–Cancel checks precede ShellExecuteEx(`runas`). Cancel/failure resumes the host. Only a successful elevated launch commits shutdown; its child waits up to five seconds for `--after-pid` before instance registration/profile access. Hidden main-window state adds `--background`.
 
